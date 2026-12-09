@@ -1,0 +1,175 @@
+html:has(body[data-game-mode=roguelite]){height:auto;min-height:100%;overflow:auto}
+body[data-game-mode=roguelite]{height:auto;min-height:100dvh;overflow:visible}
+body[data-game-mode=roguelite] #game{height:auto;min-height:100dvh;overflow:visible;grid-template-rows:44px auto minmax(480px,1fr);grid-template-areas:"header header" "rig rig" "arena console"}
+body[data-game-mode=roguelite] #game:has(>.result:not([hidden])){grid-template-rows:44px auto minmax(300px,1fr) 190px;grid-template-areas:"header header" "rig rig" "arena console" "result console"}
+.rogue-rack{grid-area:rig;margin:0;padding:12px 16px;border:1px solid #405149;border-radius:12px;background:linear-gradient(110deg,#182520,#18201f);color:#e6f0e8;font-size:12px}
+.rogue-rack[hidden],.rogue-rack [hidden]{display:none}
+.rogue-rack-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rogue-rack-head strong{color:#d4f77d;letter-spacing:.08em}
+.rogue-rack-head small{color:#a4bcae;font-size:11px}
+.rogue-progress{display:flex;gap:5px}
+.rogue-progress span{display:grid;place-items:center;width:24px;height:24px;border:1px solid #435449;border-radius:50%;color:#90a396;font-size:11px}
+.rogue-progress .passed{background:#35483b;color:#c0dfba}
+.rogue-progress .current{border-color:#d4f77d;background:#d4f77d;color:#18241b;font-weight:800}
+.rogue-gear{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 8px}
+.rig-item{border:1px solid #40584a;border-radius:8px;padding:9px 11px;min-width:0;background:#1d2b24}
+.rig-item[data-active=true]{border-color:#a4d57e}
+.rig-item summary{cursor:pointer;font-size:12px;line-height:1.8}
+.rig-item summary small{display:inline-block;margin-left:8px;color:#adc1af;font-size:10px}
+.rig-item[data-active=true] summary small{color:#d4f77d}
+.rig-item p{line-height:1.7;margin:7px 0 0;color:#bed0c4}
+.rig-item .rig-effect{color:#d4f77d}
+.rig-empty{grid-column:1/-1;color:#a6baac;margin:0}
+.rogue-rack p{line-height:1.7}
+.rogue-run-status{margin:6px 0;color:#e0eade}
+.rogue-proc{margin:6px 0 0;color:#a9c0b4;font-size:11px}
+.rogue-challenge{padding:8px 10px;border-left:2px solid #9adfd5;background:#243832;color:#c5ebe1}
+dialog.rogue-rewards{box-sizing:border-box;width:min(880px,94vw);max-width:94vw;max-height:88dvh;padding:26px;border:1px solid #5a7563;background:#15211b;color:#eaf2e8;overflow:auto}
+.rogue-rewards h2{margin:0 0 10px;font-size:24px;letter-spacing:-.03em}
+.rogue-rewards>p{color:#b1c6b7;font-size:13px;line-height:1.8;margin:0 0 20px}
+.rogue-rewards .reward-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.rogue-rewards .rogue-choice{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-height:215px;margin:0;padding:18px;text-align:left;border:1px solid #48604e;border-radius:12px;background:#223027;color:#edf6e8;white-space:normal;cursor:pointer;transition:background .15s,border-color .15s}
+.rogue-rewards .rogue-choice:hover,.rogue-rewards .rogue-choice:focus-visible{border-color:#d4f77d;background:#2e4030;outline:2px solid #d4f77d;outline-offset:2px}
+.rogue-choice>small{font-size:10px;letter-spacing:.06em;color:#aec498}
+.rogue-choice>strong{font-size:18px;line-height:1.4}
+.rogue-choice>span{white-space:pre-line;font-size:12px;line-height:1.8;color:#cad8ca}
+.rogue-choice>em{margin-top:auto;padding-top:12px;border-top:1px solid #405348;font-size:11px;line-height:1.8;font-style:normal;color:#d4f77d;width:100%}
+.rogue-choice[data-kind=elite]{border-color:#a17b49;background:#30291f}
+.rogue-choice[data-kind=session]{border-color:#528c86}
+.rogue-choice[data-kind=rest]{border-color:#6e78a6;background:#242a35}
+.rogue-choice-footer{display:flex;justify-content:flex-end;margin-top:18px}
+.rogue-choice-footer button{padding:9px 14px;border:1px solid #506a57;border-radius:7px;background:transparent;color:#c4d2c3;cursor:pointer}
+@media(max-width:650px){.rogue-gear{grid-template-columns:repeat(2,minmax(0,1fr))}.rogue-rack{padding:12px}.rogue-rack-head{gap:8px}.rogue-rack-head small{width:100%}dialog.rogue-rewards{padding:18px}.rogue-rewards .reward-choices{grid-template-columns:1fr}.rogue-rewards .rogue-choice{min-height:0;gap:8px;padding:15px}.rogue-choice>em{padding-top:8px}.rogue-rewards h2{font-size:21px}}
+@media(prefers-reduced-motion:reduce){.rogue-rewards .rogue-choice{transition:none}}
+@media(max-width:759px){body[data-game-mode=roguelite] #game,body[data-game-mode=roguelite] #game:has(>.result:not([hidden])){height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:44px auto minmax(260px,auto) minmax(560px,auto) auto;grid-template-areas:"header" "rig" "arena" "console" "result";overflow:visible}body[data-game-mode=roguelite] #game>.result{position:static;grid-area:result;width:auto;max-height:none}.rogue-rack{min-width:0}.rogue-proc{overflow-wrap:anywhere}}
+
+
+/* Rogue mode must use the same viewport shell as standard mode.
+   The old auto-height layout caused page scrolling and empty space. */
+html:has(body[data-game-mode=roguelite]),
+body[data-game-mode=roguelite] {
+  height:100%; min-height:0; overflow:hidden; overscroll-behavior:none;
+}
+body[data-game-mode=roguelite] #game,
+body[data-game-mode=roguelite] #game:has(>.result:not([hidden])) {
+  height:100vh; height:100dvh; min-height:0; overflow:hidden;
+  grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+  grid-template-rows:auto minmax(0,1fr);
+  grid-template-areas:"header header" "arena console";
+}
+body[data-game-mode=roguelite] #rogueRack {
+  position:absolute; z-index:9; top:48px; left:8px; right:8px;
+  max-height:min(35dvh,240px); min-height:0; overflow-y:auto;
+  overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  padding:8px 10px;
+}
+body[data-game-mode=roguelite] #rogueRack .rogue-gear { margin:5px 0; }
+body[data-game-mode=roguelite] #rogueRack .rig-item { padding:5px 8px; }
+body[data-game-mode=roguelite] #rogueRack .rogue-run-status,
+body[data-game-mode=roguelite] #rogueRack .rogue-proc { margin:3px 0; }
+@media(max-width:759px) {
+  body[data-game-mode=roguelite] #game,
+  body[data-game-mode=roguelite] #game:has(>.result:not([hidden])) {
+    padding:max(3px,env(safe-area-inset-top)) 5px max(3px,env(safe-area-inset-bottom));
+    gap:4px;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(32px,auto) minmax(0,28fr) minmax(0,72fr);
+    grid-template-areas:"header" "arena" "console";
+  }
+  body[data-game-mode=roguelite] #rogueRack {
+    top:39px; left:5px; right:5px; max-height:min(26dvh,170px);
+    padding:5px 8px; font-size:10px;
+  }
+  body[data-game-mode=roguelite] #rogueRack .rogue-rack-head { gap:3px; }
+  body[data-game-mode=roguelite] #rogueRack .rogue-progress span { width:18px; height:18px; font-size:9px; }
+  body[data-game-mode=roguelite] #rogueRack .rogue-gear { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+  body[data-game-mode=roguelite] #game>.result:not([hidden]) {
+    position:absolute; grid-area:auto; left:5px; right:5px;
+    top:8%; bottom:auto; width:auto; height:auto; max-height:45%;
+    overflow-y:auto; display:block;
+  }
+  body[data-game-mode=roguelite] #game>.result[hidden] { display:none!important; }
+  body[data-game-mode=roguelite] #game>.console { min-height:0; overflow-y:auto; }
+}
+@media(max-width:759px) and (orientation:landscape) {
+  body[data-game-mode=roguelite] #game,
+  body[data-game-mode=roguelite] #game:has(>.result:not([hidden])) {
+    grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+    grid-template-rows:minmax(30px,auto) minmax(0,1fr);
+    grid-template-areas:"header header" "arena console";
+  }
+  body[data-game-mode=roguelite] #rogueRack { max-height:38dvh; }
+}
+
+
+/* Reserve a compact rack row rather than covering the enemy. */
+@media(max-width:759px) and (orientation:portrait) {
+ body[data-game-mode=roguelite] #game,
+ body[data-game-mode=roguelite] #game:has(>.result:not([hidden])) {
+   grid-template-rows:minmax(32px,auto) minmax(44px,8fr) minmax(85px,24fr) minmax(0,68fr);
+   grid-template-areas:"header" "rig" "arena" "console";
+ }
+ body[data-game-mode=roguelite] #rogueRack {
+   position:static; grid-area:rig; min-height:0; max-height:none;
+   width:100%; overflow-y:auto; padding:4px 7px;
+ }
+}
+@media(max-width:759px) and (orientation:landscape) {
+ body[data-game-mode=roguelite] #game,
+ body[data-game-mode=roguelite] #game:has(>.result:not([hidden])) {
+   grid-template-rows:minmax(30px,auto) minmax(0,1fr);
+   grid-template-areas:"header header" "arena console";
+ }
+ body[data-game-mode=roguelite] #rogueRack {
+   position:absolute; top:36px; left:5px; right:auto; width:42%;
+   max-height:32dvh; overflow-y:auto;
+ }
+}
+
+
+/* Mobile portrait: size the performance row to its contents, not a fractional
+   share of the screen. Give spare height to the enemy scene instead. */
+@media(max-width:759px) and (orientation:portrait) {
+  body[data-game-mode=roguelite] #game,
+  body[data-game-mode=roguelite] #game:has(>.result:not([hidden])) {
+    grid-template-rows:minmax(32px,auto) minmax(44px,auto) minmax(85px,1fr) auto;
+    grid-template-areas:"header" "rig" "arena" "console";
+  }
+  body[data-game-mode=roguelite] #rogueRack {
+    max-height:18dvh;
+    align-self:start;
+  }
+  body[data-game-mode=roguelite] #game>.console {
+    height:max-content;
+    max-height:58dvh;
+    align-self:end;
+    overflow-y:auto;
+  }
+}
+
+/* Desktop: every direct grid child needs an explicit named area. Omitting
+   rig/result caused implicit columns when the mobile result returned to main. */
+@media(min-width:760px) {
+  body[data-game-mode=roguelite] #game {
+    grid-template-rows:44px auto minmax(0,1fr);
+    grid-template-areas:"header header" "rig rig" "arena console";
+  }
+  body[data-game-mode=roguelite] #game:has(>.result:not([hidden])) {
+    grid-template-rows:44px auto minmax(0,1fr) clamp(120px,18dvh,180px);
+    grid-template-areas:"header header" "rig rig" "arena console" "result console";
+  }
+  body[data-game-mode=roguelite] #rogueRack {
+    position:relative;inset:auto;grid-area:rig;align-self:start;
+    width:100%;min-width:0;max-height:min(18dvh,160px);
+    overflow-x:hidden;overflow-y:auto;
+  }
+  body[data-game-mode=roguelite] #game>.result {
+    position:static;inset:auto;grid-area:result;
+    width:auto;height:auto;min-width:0;min-height:0;max-height:100%;
+    margin:0;overflow:auto;
+  }
+  body[data-game-mode=roguelite] #game>.result[hidden] {display:none!important;}
+  body[data-game-mode=roguelite] #game>.console {
+    min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  }
+}

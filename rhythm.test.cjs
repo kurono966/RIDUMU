@@ -1,6 +1,15 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const R=require('./rhythm.js');
 const notes=(times,type)=>times.map(t=>({t,type}));
 
+test('pulse rewards beat-anchoring kicks while preserving general timing and element evaluation',()=>{
+ const enemy={kind:'pulse',guard:.12},beat=60/78,duration=8*beat;
+ const on=R.analyze(notes(Array.from({length:8},(_,i)=>i*beat),'kick'),duration,78);
+ const off=R.analyze(notes(Array.from({length:8},(_,i)=>(i+.5)*beat),'kick'),duration,78);
+ const a=R.resolve(on,enemy),b=R.resolve(off,enemy);
+ assert.equal(on.element,'earth');assert.ok(a.calculation.rhythmStyle.multiplier>b.calculation.rhythmStyle.multiplier);
+ assert.match(a.calculation.rhythmStyle.label,/拍頭キック/);assert.ok(a.total>0&&b.total>0);
+});
+
 test('steady kicks stay earth and steady alternation stays wind across tempos, density and small timing errors',()=>{
  const G=require('./groove.js');
  for(const bpm of [82,100,108,120,150,180])for(const count of [8,16,32])for(const alternate of [false,true])for(const jitter of [0,.015]){
@@ -37,14 +46,14 @@ test('lightning keeps specialization without neutral elemental coverage',()=>{
 test('raw rhythmic consistency rewards regular playing and penalizes chaotic intervals independently of enemy affinity',()=>{
  const regular=R.analyze(notes([0,.5,1,1.5,2,2.5,3,3.5],'kick'));
  const chaotic=R.analyze(notes([.01,.04,.06,.51,.55,1.72,2.01,3.85],'kick'));
- assert.equal(regular.performanceQuality.multiplier,1.6);assert.ok(chaotic.performanceQuality.multiplier<.65);
+ assert.ok(Math.abs(regular.performanceQuality.multiplier-1.8)<1e-9);assert.ok(chaotic.performanceQuality.multiplier<.25);
  // Hold all other combat features constant to isolate the new performance layer.
  const common={...regular,power:60,hits:3,accuracy:.9};
  const good=R.resolve(common,{kind:'machine'}),bad=R.resolve({...common,performanceQuality:chaotic.performanceQuality},{kind:'machine'});
  const previousGood=R.resolve({...common,performanceQuality:{...regular.performanceQuality,multiplier:1.2}},{kind:'machine'});
  assert.ok(good.total>previousGood.total*1.25,'strong playing gets a meaningful increase over the old bonus');
- assert.ok(Math.abs(chaotic.performanceQuality.multiplier-(.4+.8*chaotic.performanceQuality.score))<1e-9,'chaotic input keeps its old penalty');
- assert.ok(good.total>bad.total*1.5);assert.equal(good.affinity,bad.affinity);
+ assert.ok(chaotic.performanceQuality.multiplier<.25,'chaotic input gets a severe penalty');
+ assert.ok(good.total>bad.total*5);assert.equal(good.affinity,bad.affinity);
  assert.deepEqual(R.resolve(common,{kind:'machine'}),good);
 });
 test('repeated uneven motifs and consistent laid-back or drunk offsets count as skill',()=>{

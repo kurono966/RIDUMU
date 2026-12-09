@@ -7,15 +7,22 @@
     <link rel="stylesheet" href="style.css?v=11">
     <link rel="stylesheet" href="feedback.css?v=2">
     <link rel="stylesheet" href="groove.css?v=2">
-    <link rel="stylesheet" href="enemies.css?v=2">
     <link rel="stylesheet" href="history.css?v=1">
     <link rel="stylesheet" href="grid-hazards.css?v=1">
     <link rel="stylesheet" href="combat.css?v=3">
-    <link rel="stylesheet" href="synth.css?v=3">
-    <link rel="stylesheet" href="ui.css?v=5">
+    <link rel="stylesheet" href="synth.css?v=6">
+    <link rel="stylesheet" href="ui.css?v=18">
     <link rel="stylesheet" href="pitch.css?v=1">
     <link rel="stylesheet" href="experience.css?v=1">
     <link rel="stylesheet" href="element-meter.css?v=1">
+    <link rel="stylesheet" href="roguelite.css?v=4">
+    <link rel="stylesheet" href="enemies.css?v=3">
+    <link rel="stylesheet" href="enemy-state.css?v=1">
+    <link rel="stylesheet" href="layout.css?v=2">
+    <link rel="stylesheet" href="victory.css?v=1">
+    <link rel="stylesheet" href="stage-fx.css?v=1">
+    <link rel="stylesheet" href="performance-timeline.css?v=1">
+    <link rel="stylesheet" href="polish.css?v=1">
   </head>
   <body class="game-ui">
     <section id="titleScreen" class="title-screen" aria-labelledby="titleHeading">
@@ -24,18 +31,30 @@
         <h1 id="titleHeading">RIDUMU<span class="dot">.</span></h1>
         <p>あなたのリズムで、道を切り拓け。</p>
         <div class="title-choices">
-          <button type="button" data-choose-mode="normal"><strong>通常モード</strong><span>8体に順番に挑戦。演奏を磨いて終奏の指揮者へ。</span></button>
-          <button type="button" data-choose-mode="roguelite"><strong>ローグライトモード</strong><span>敵の順番が変化。勝利ごとに報酬を選び、敗北したら最初から。</span></button>
+          <button type="button" data-choose-mode="normal"><strong>通常モード</strong><span>9体に順番に挑戦。演奏を磨いて終奏の指揮者へ。</span></button>
+          <button type="button" data-choose-mode="roguelite"><strong>ローグライトモード</strong><span>機材を集め、演奏スタイルを育てる。敵と報酬を見て進路を選び、全8戦の終奏へ。</span></button>
         </div>
       </div>
     </section>
-    <dialog id="rogueRewardDialog" class="rogue-rewards" aria-labelledby="rewardTitle">
+    <dialog id="rogueRewardDialog" class="rogue-rewards" aria-labelledby="rewardTitle" aria-describedby="rogueChoiceHelp">
       <h2 id="rewardTitle">勝利報酬を選ぶ</h2>
-      <p>次の敵に持ち込む強化を1つ選択。</p>
-      <div class="reward-choices">
-        <button type="button" data-rogue-reward="heal">休息 <small>HPを45回復</small></button>
-        <button type="button" data-rogue-reward="weaken">弱体化 <small>次の敵の攻撃 −20%</small></button>
-        <button type="button" data-rogue-reward="break">奇襲 <small>次の敵のHP −18%</small></button>
+      <p id="rogueChoiceHelp"></p>
+      <div id="rogueChoices" class="reward-choices"></div>
+      <div class="rogue-choice-footer"><button id="rogueChoiceCancel" type="button">あとで選ぶ</button></div>
+    </dialog>
+    <dialog id="victoryDialog" class="workspace-dialog victory-dialog" aria-labelledby="victoryTitle" aria-describedby="victoryEnemy">
+      <p id="victoryKicker" class="victory-kicker">ENEMY DEFEATED</p>
+      <h2 id="victoryTitle">撃破！</h2>
+      <p id="victoryEnemy" class="victory-enemy"></p>
+      <dl class="victory-stats">
+        <div><dt>突破ラウンド</dt><dd id="victoryRound"></dd></div>
+        <div><dt>残りHP</dt><dd id="victoryHp"></dd></div>
+        <div><dt>最後の演奏ダメージ</dt><dd id="victoryDamage"></dd></div>
+      </dl>
+      <details><summary>演奏の振り返り</summary><p id="victoryReview"></p></details>
+      <div class="victory-actions">
+        <button id="victoryContinue" class="primary" type="button">次の敵へ ↗</button>
+        <button id="victoryDismiss" class="utility-button" type="button">閉じて演奏を確認</button>
       </div>
     </dialog>
     <main id="game">
@@ -50,10 +69,17 @@
           音 ON
         </button>
       </header>
+      <section id="rogueRack" class="rogue-rack" aria-label="今回の周回と機材" hidden>
+        <div class="rogue-rack-head"><strong id="rogueRigCount">機材 0個</strong><div id="rogueProgress" class="rogue-progress" aria-label="全8戦の進行"></div><small id="rogueResources"></small></div>
+        <p id="rogueRunStatus" class="rogue-run-status"></p>
+        <div id="rogueGear" class="rogue-gear"></div>
+        <p id="rogueChallenge" class="rogue-challenge" hidden></p>
+        <p id="rogueProc" class="rogue-proc" role="status" aria-live="polite"></p>
+      </section>
       <section class="arena" id="arena">
         <div class="enemy-info">
           <div>
-            <p class="eyebrow" id="stage">ENCOUNTER 01 / 08</p>
+            <p class="eyebrow" id="stage">ENCOUNTER 01 / 09</p>
             <div class="enemy-title">
               <h2 id="enemyName"></h2>
               <span id="enemyBpm" class="enemy-bpm">BPM 82</span>
@@ -71,32 +97,20 @@
           </div>
         </div>
         <div id="discoveries" class="discoveries" aria-label="この敵で発見済みの弱点"></div>
-        <div id="enemyIntent" class="enemy-intent"></div>
+        <div id="enemyState" class="enemy-state" aria-label="敵の状態と行動">
+          <div id="enemyEffects" class="enemy-effects"></div>
+          <div id="enemyIntent" class="enemy-intent"></div>
+          <div id="enemyActionResult" role="status" aria-live="polite" hidden></div>
+        </div>
         <div class="battlefield">
           <canvas id="battleWaveform" class="battle-waveform" aria-hidden="true"></canvas>
-          <div class="orbit o1"></div>
-          <div class="orbit o2"></div>
-          <div id="enemy" class="creature stone">
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-            <span class="eyes">▪ ▪</span>
-            <span class="enemy-core"></span>
-            <span class="enemy-crest"></span>
-            <span class="enemy-tail"></span>
-            <span class="enemy-aura"></span>
-            <span class="enemy-sparks"></span>
-          </div>
+          <div id="enemy" class="creature stone"></div>
           <div id="impact" aria-live="polite"></div>
           <span id="hitReason" class="hit-reason" hidden></span>
           <div id="hitLabels" class="hit-labels" aria-hidden="true"></div>
           <div id="discoveryToast" class="discovery-toast" role="status"></div>
           <div id="hazardToast" class="hazard-toast" role="status"></div>
           <span id="poisonDamage" class="poison-damage" role="status"></span>
-          <div class="ground"></div>
           <span class="coordinate">SECTOR / 0<span id="sector">1</span></span>
           <span class="field-label">自由に刻め。まだ見ぬ一撃を。</span>
         </div>
@@ -142,6 +156,7 @@
           <div>
             <p class="section-label">PLAY / 演奏</p>
             <h2 id="partTitle">まずはハイハット</h2>
+            <span id="nextPartLabel" class="next-part-label"></span>
           </div>
           <div class="beat-meter">
             <span>BEAT</span>
@@ -191,6 +206,7 @@
           <span id="hazardStatus" role="status"></span>
         </div>
         <div class="timeline">
+          <span class="timeline-key" aria-hidden="true"><b>● 入力中</b><span>□ 録音済み</span></span>
           <canvas id="scope" aria-label="入力したKickとSnareのタイムライン" aria-describedby="melodyTrend"></canvas>
           <span id="melodyTrend" class="melody-trend"></span>
           <span id="performanceCue" class="performance-cue" hidden></span>
@@ -204,6 +220,7 @@
           <span><b>HI-HAT</b><small>自分のグルーヴの土台を刻む。</small></span>
           <span class="pad-icon">✳</span>
         </button>
+        <div class="performance-input-slot">
         <div class="pads">
           <button id="kick" class="pad kick">
             <span class="key">A</span>
@@ -248,24 +265,12 @@
           <button id="note7" class="melody-pad" type="button" hidden><span>K</span><b>C↑</b></button>
           <button id="note8" class="melody-pad" type="button" hidden><span>L</span><b>D↑</b></button>
         </div>
+        </div>
         <button id="restorePads" type="button" class="restore-pads">
           演奏パッドを表示
         </button>
-        <div class="controls">
-          <p id="hint" class="visually-hidden">SPACEで開始 → Hatを刻む → A / Lを重ねる。</p>
-          <button id="start" class="primary">
-            演奏開始
-            <span>↗</span>
-          </button>
-          <button id="openPlaySettings" type="button" class="utility-button" aria-haspopup="dialog" aria-controls="playSettingsDialog">
-            設定
-          </button>
-          <button id="toggleEffects" type="button" class="utility-button" aria-expanded="false" aria-controls="effectsPanel" aria-label="エフェクトパッドを開く">
-            効果
-          </button>
-        </div>
-      </section>
-      <section class="result" id="result" hidden>
+        <div id="mobileMoveSlot" class="mobile-move-slot" aria-label="技名と攻撃準備"><div class="mobile-move-placeholder"><strong>攻撃パターンを構築</strong><small>演奏すると技名・効果がここに表示されます</small></div>
+<section class="result" id="result" hidden>
         <div class="result-heading">
           <p class="eyebrow">今回 / <span id="lastInstrument">DRUMS</span></p>
           <button id="replay" class="small">
@@ -276,6 +281,8 @@
           <div>
             <span id="element" class="element"></span>
             <h2 id="moveName"></h2>
+            <p id="timingAccuracy" class="timing-accuracy" aria-live="polite">正確さ — 判定待ち</p>
+            <p id="partTimingAccuracy" class="timing-accuracy" hidden></p>
             <p id="pitchOutcome" class="pitch-outcome" hidden></p>
           </div>
           <div class="damage">
@@ -290,6 +297,23 @@
           解析・内訳を見る
         </button>
       </section>
+        </div>
+
+        <div class="controls">
+          <p id="hint" class="visually-hidden">SPACEで開始 → Hatを刻む → A / Lを重ねる。</p>
+          <button id="start" class="primary">
+            演奏開始
+            <span>↗</span>
+          </button>
+          <button id="openPlaySettings" type="button" class="utility-button" aria-haspopup="dialog" aria-controls="playSettingsDialog">
+            設定
+          </button>
+          <button id="toggleEffects" type="button" class="utility-button" aria-expanded="false" aria-controls="effectsPanel" aria-label="エフェクトパッドを開く">
+            効果
+          </button>
+        </div>
+      </section>
+
     </main>
     <dialog id="playSettingsDialog" class="workspace-dialog settings-dialog" aria-labelledby="settingsTitle">
       <div class="dialog-heading">
@@ -298,16 +322,18 @@
           閉じる
         </button>
       </div>
+      <fieldset><legend>画面</legend><button id="openLayout" type="button" aria-haspopup="dialog">画面をカスタマイズ</button><p class="setting-help">表示する情報と配置を変更できます。変更はこのブラウザに保存されます。</p></fieldset>
       <fieldset>
         <legend>タイミング</legend>
         <label for="continuousInput"><span>連続入力</span><input id="continuousInput" type="checkbox" aria-describedby="continuousHelp"></label>
         <p id="continuousHelp" class="setting-help">最初は4拍のリムショットで準備し、HAT → DRUMS → BASS → LEADを続けて入力。パート間の開始操作を省き、戦闘後も自動で続きます。停止ボタン／Escで中断（入力中のパートは録り直し）。</p>
-        <label for="autoHat"><span>ハイハット自動入力</span><input id="autoHat" type="checkbox" aria-describedby="autoHatHelp"></label>
+        <label for="autoHat"><span>ハイハット自動入力</span><input id="autoHat" type="checkbox" checked aria-describedby="autoHatHelp"></label>
         <p id="autoHatHelp" class="setting-help">2小節の8分音符を自動で作り、HATの入力を省略してDRUMSから演奏します。通常入力・連続入力の両方で使えます。</p>
         <label class="quantize-control" for="quantizeMode"><span>再生補正</span><select id="quantizeMode">
   <option value="off">生演奏</option>
   <option value="just">ジャスト</option>
-  <option value="laidBack">レイドバック</option>
+  <option value="laidBack">レイドバック（Snare）</option>
+  <option value="laidBackFlow">レイドバック（Kickも後ろ）</option>
   <option value="snarePushed">前ノリスネア</option>
   <option value="drunk">ドランク</option>
   <option value="swing">スウィング</option>
@@ -331,6 +357,8 @@
           </button>
         </div>
         <p class="setting-help">2音：反復と安定 / 4音：動きと安定 / 7音：跳躍も狙える / 9音：上のC・Dまで広がる。音数そのものに倍率はありません。</p>
+        <div id="drumSoundSettings" aria-label="ドラムの音色"></div>
+        <p class="setting-help">ドラムはパートごとに音色を選び、試聴できます。選択は次回の起動時にも引き継がれます。</p>
         <label class="feedback-switch"><input id="feedbackEffects" type="checkbox" checked> 演奏フィードバックの音響・視覚エフェクト</label>
         <p class="setting-help">元の音符・音色・戦闘計算は変えません。演奏中の表示は途中評価です。</p>
       </fieldset>
@@ -387,6 +415,9 @@
         <span id="lastQuantize" class="quantize-badge"></span>
         <p id="feedback"></p>
         <p id="performanceSummary" class="performance-summary"></p>
+        <p id="partTimingSummary" class="performance-summary"></p>
+        <small>正確さ：補正前のDrumsとHatを評価。タイトは拍への一致、各種ノリは別小節でのズレ方の再現を測ります。100%は平均誤差0、16分音符の20%の誤差で0%。入力・反復が不足すると判定待ち。</small>
+        <small>Bass・Lead：自身のリズム35%＋他パートとの間隔の再現65%。揃える・一定の間隔でずらす・同じ跳ねや揺れを繰り返す演奏を評価。盾・支援効果は精度に応じて最大±20%。音が少ない場合は補正なし。BassはHat・Drums、LeadはHat・Drums・Bassとの関係を評価します。</small>
         <p id="grooveSummary" class="groove-summary"></p>
         <p id="reaction" class="reaction"></p>
         <small id="hitInfo"></small>
@@ -450,6 +481,16 @@
       <div class="synth-body">
         <div id="synthParameters" class="synth-parameters"></div>
         <div class="synth-character">
+          <section id="synthBattleImpact" aria-labelledby="synthCombatTitle">
+            <h3 id="synthCombatTitle">音色と戦闘の関係</h3>
+            <p class="synth-guide">AttackとRelease、演奏した音の長さから、攻撃・盾の小さな補正が決まります。</p>
+            <p id="synthCombatContext" class="synth-guide"></p>
+            <table class="synth-combat-table"><thead><tr><th>演奏例</th><th>攻撃への寄与</th><th id="synthShieldHeading">Bass盾生成</th></tr></thead><tbody id="synthCombatRows"></tbody></table>
+            <details><summary>補正に関わる項目・計算ルール</summary>
+              <p class="synth-guide">速いAttackで短く刻むと攻撃寄り、長音とReleaseは盾寄り。両者には小さなトレードオフがあります。OSC・Sub・Detune・Filter・LFO・Driveは音の質感を作る項目です。属性・敵の弱点・命中率への直接の倍率はありません。</p>
+              <p class="synth-guide">攻撃はBass・Leadを各1/2で合算。盾はBassの生成量に適用し、LeadはBass元盾の増減率を1/2で支援します。丸め処理があります。盾容量は通常90、ローグライトでは盾機材の成長分だけ増えます。</p>
+            </details>
+          </section>
           <p class="eyebrow">TIMBRE / 音色の個性</p>
           
           <p id="synthEffects"></p>
@@ -464,12 +505,19 @@
     </dialog>
     <dialog id="debugDialog" class="damage-dialog debug-dialog">
       <div class="codex-heading">
-        <h2>DEV / 補正後の評価</h2>
+        <h2>DEV / 敵選択と評価</h2>
         <button id="closeDebug" class="small" type="button">
           閉じる
         </button>
       </div>
-      <p>Drumsの演奏開始前に、3パートをまとめて自動入力できます。最大は休符・裏拍・フィルと旋律の変化を含む候補から、現在の敵に対する最高値を探索します（理論上限ではありません）。最小は無音で0ダメージです。音色・エフェクトによって実際のダメージは変化します。</p>
+      <p>Drumsの演奏開始前に、3パートをまとめて自動入力できます。最大は曲頭のKick、低音の支え、旋律の応答と着地を持つ2小節の候補から、現在の敵に対する最高値を探索します。有効な敵にはレイドバック／ドランクを成立させます（理論上限ではありません）。最小は無音で0ダメージです。音色・エフェクトによって実際のダメージは変化します。</p>
+      <fieldset>
+        <legend>任意の敵と戦う</legend>
+        <label for="debugEnemy">敵 <select id="debugEnemy"></select></label>
+        <button id="debugFightEnemy" type="button">この敵と戦う</button>
+        <p>HPを全回復し、録音と戦闘状態をリセットして選んだ敵の演奏開始前に移動します。ローグライトからは通常戦に切り替わります。</p>
+        <p id="debugEnemyStatus" role="status"></p>
+      </fieldset>
       <button id="debugMaxDamage" type="button">最大ダメージ譜面を自動入力</button>
       <button id="debugMinDamage" type="button">最小ダメージ譜面を自動入力（無音）</button>
       <p id="debugAutoStatus" role="status"></p>
@@ -478,7 +526,8 @@
   <option value="recorded">録音時の補正</option>
   <option value="off">生演奏</option>
   <option value="just">ジャスト</option>
-  <option value="laidBack">レイドバック</option>
+  <option value="laidBack">レイドバック（Snare）</option>
+  <option value="laidBackFlow">レイドバック（Kickも後ろ）</option>
   <option value="snarePushed">前ノリスネア</option>
   <option value="drunk">ドランク</option>
   <option value="swing">スウィング</option>
@@ -558,38 +607,48 @@
       <details id="element-help-fire"><summary>▲ 火</summary><p>後半に向かって音を増やす。短い連打や密度の集中も火につながります。</p></details>
       <details id="element-help-lightning"><summary>ϟ 雷</summary><p>裏拍やシンコペーションを使う。間隔の変化や再現された揺れも雷につながります。</p></details>
     </dialog>
-    <script src="rhythm.js?v=8"></script>
-    <script src="quantize.js"></script>
-    <script src="groove.js?v=1"></script>
-    <script src="feedback.js?v=4"></script>
+    <script src="rhythm.js?v=11"></script>
+    <script src="quantize.js?v=2"></script>
+    <script src="groove.js?v=4"></script>
+    <script src="feedback.js?v=6"></script>
     <script src="element-meter.js?v=2"></script>
-    <script src="feedback-ui.js?v=3"></script>
+    <script src="feedback-ui.js?v=8"></script>
     <script src="grid-effects.js?v=2"></script>
-    <script src="ensemble.js?v=2"></script>
+    <script src="ensemble.js?v=3"></script>
     <script src="pitch-combat.js?v=3"></script>
-    <script src="performance-combat.js?v=4"></script>
-    <script src="assets/drum-samples.js"></script>
-    <script src="drum-audio.js"></script>
+    <script src="performance-combat.js?v=6"></script>
+    <script src="assets/drum-samples.js?v=2"></script>
+    <script src="drum-audio.js?v=2"></script>
     <script src="bass-audio.js"></script>
-    <script src="synth.js?v=3"></script>
-    <script src="synth-audio.js?v=4"></script>
-    <script src="sequence-history.js?v=5"></script>
+    <script src="synth.js?v=7"></script>
+    <script src="synth-audio.js?v=8"></script>
+    <script src="roguelite.js?v=4"></script>
+    <script src="rogue-audio.js?v=2"></script>
+    <script src="sequence-history.js?v=7"></script>
     <script src="grid-hazards.js"></script>
-    <script src="evaluation-debug.js?v=5"></script>
+    <script src="evaluation-debug.js?v=9"></script>
     <script src="battle-waveform.js?v=3"></script>
     <script src="performance-filter.js?v=2"></script>
-    <script src="enemy-music.js?v=7"></script>
-    <script src="performance-review.js?v=3"></script>
+    <script src="enemy-music.js?v=13"></script>
+    <script src="roguelite-ui.js?v=5"></script>
+    <script src="performance-review.js?v=10"></script>
     <script src="feedback-audio.js?v=1"></script>
-    <script src="game.js?v=30"></script>
-    <script src="synth-ui.js?v=5"></script>
-    <script src="history-ui.js?v=5"></script>
-    <script src="evaluation-debug-ui.js?v=2"></script>
-    <script src="ui.js?v=5"></script>
-    <script src="pitch-ui.js?v=2"></script>
-    <script src="experience-ui.js?v=2"></script>
+    <script src="enemy-art.js?v=4"></script>
+    <script src="enemy-state.js?v=1"></script>
+    <script src="performance-timeline.js?v=3"></script>
+    <script src="game.js?v=49"></script>
+    <script src="drum-ui.js?v=1"></script>
+    <script src="synth-ui.js?v=8"></script>
+    <script src="history-ui.js?v=8"></script>
+    <script src="evaluation-debug-ui.js?v=3"></script>
+    <script src="ui.js?v=11"></script>
+    <script src="pitch-ui.js?v=3"></script>
+    <script src="experience-ui.js?v=4"></script>
     <script src="element-meter-ui.js?v=2"></script>
     <script src="title-screen.js?v=2"></script>
+    <script src="layout-ui.js?v=2"></script>
+    <script src="stage-fx.js?v=1"></script>
+    <script src="victory.js?v=3"></script>
     <link rel="stylesheet" href="title-screen.css?v=1">
   </body>
 </html>

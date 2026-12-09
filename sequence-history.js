@@ -2,6 +2,7 @@
 (function(root){
 if(!root.Synth&&typeof require==='function')root.Synth=require('./synth.js');
 if(!root.EnemyMusic&&typeof require==='function')root.EnemyMusic=require('./enemy-music.js');
+if(!root.RogueAudio&&typeof require==='function')root.RogueAudio=require('./rogue-audio.js');
 const key='ridumu.sequence-history.v1',limit=50,voices=['drums','hat','bass','lead','chord'];
 const finite=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
 function cleanTracks(tracks){
@@ -32,6 +33,7 @@ function validate(value){
  const tracks=cleanTracks(value.tracks);if(!tracks.some(t=>t.notes.length))throw Error('ノートがありません。');
  const entry={version:1,id:typeof value.id==='string'?value.id.slice(0,100):makeId(),createdAt:typeof value.createdAt==='string'&&!Number.isNaN(Date.parse(value.createdAt))?new Date(value.createdAt).toISOString():new Date().toISOString(),title:String(value.title??'演奏シーケンス').slice(0,100),enemy:String(value.enemy??'').slice(0,80),bpm:value.bpm,duration:value.duration,turn:Number.isInteger(value.turn)?value.turn:1,kind:value.kind==='defense'?'defense':'attack',tracks,rawTracks:value.rawTracks?cleanTracks(value.rawTracks):[]};
  if(value.accompaniment!==undefined){entry.accompaniment=root.EnemyMusic.cleanSnapshot(value.accompaniment);if(entry.accompaniment.bpm!==entry.bpm)throw Error('伴奏と演奏のテンポが一致しません。');}
+ if(value.audioGear!==undefined)entry.audioGear=root.RogueAudio.cleanInventory(value.audioGear);
  return entry;
 }
 function makeId(){return root.crypto?.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
@@ -55,7 +57,7 @@ function midi(value){
  const tracks=[chunk('MTrk',conductor)];
  const settings={drums:[9,null,100],hat:[9,null,58],bass:[0,33,90],lead:[1,80,80],chord:[2,4,70]},scale=[0,2,3,5,7,8,10,12,14];
  const exportTracks=[...entry.tracks];
- if(entry.accompaniment){const music=entry.accompaniment,step=music.chordBeats*60/entry.bpm,notes=[];for(let t=0,i=0;t<entry.duration;t+=step,i++)notes.push({type:'kick',t,rawT:t,duration:Math.min(step,entry.duration-t),pitches:music.chords[i%4].notes});exportTracks.push({voice:'chord',notes,accompaniment:true});}
+ if(entry.accompaniment)exportTracks.push({voice:'chord',notes:root.EnemyMusic.timeline(entry.accompaniment,entry.duration),accompaniment:true});
  for(const track of exportTracks){
   if(!track.notes.length)continue;
   const [channel,program,velocity]=track.accompaniment?[3,89,80]:settings[track.voice],name=text(track.accompaniment?'ACCOMPANIMENT':track.voice.toUpperCase()),events=[];
@@ -63,13 +65,13 @@ function midi(value){
   for(const note of track.notes){
    const at=note.rawT??note.t,start=tick(at),gate=note.duration??(track.voice==='bass'?.15:track.voice==='lead'?.17:track.voice==='chord'?.32:.07);
    const pitches=track.voice==='drums'?[note.type==='kick'?36:38]:track.voice==='hat'?[42]:track.voice==='chord'?(note.pitches??(note.type==='kick'?[60,63,67,70]:[65,68,72,75])):[note.midi??((track.voice==='bass'?36:60)+(note.pitch!==undefined?scale[note.pitch]:note.type==='kick'?0:track.voice==='bass'?7:3))];
-   for(const pitch of pitches){const id=start+':'+pitch,end=Math.max(start+1,tick(at+gate)),old=merged.get(id);merged.set(id,{start,pitch,end:Math.max(end,old?.end??0)});}
+   for(const pitch of pitches){const id=start+':'+pitch,end=Math.max(start+1,tick(at+gate)),old=merged.get(id);merged.set(id,{start,pitch,end:Math.max(end,old?.end??0),velocity:note.velocity??velocity});}
   }
   const notes=[...merged.values()].sort((a,b)=>a.start-b.start);
   for(let i=0;i<notes.length;i++){
    const n=notes[i],next=notes.slice(i+1).find(other=>other.pitch===n.pitch);
    const end=next?Math.min(n.end,next.start):n.end;
-   events.push({at:n.start,order:1,data:[144|channel,n.pitch,velocity]},{at:end,order:0,data:[128|channel,n.pitch,0]});
+   events.push({at:n.start,order:1,data:[144|channel,n.pitch,n.velocity]},{at:end,order:0,data:[128|channel,n.pitch,0]});
   }
   events.sort((a,b)=>a.at-b.at||a.order-b.order);
   const data=[0,255,3,...vlq(name.length),...name];if(program!==null)data.push(0,192|channel,program);

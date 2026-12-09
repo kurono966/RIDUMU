@@ -12,6 +12,7 @@ function matchups(a,enemy){
  if(enemy.kind==='ghost'&&a.element==='lightning')add('lightning',1.3);
  if(enemy.kind==='crystal'){if(a.element==='earth')add('earth',1.25);add('chain',.9+.3*a.alternation);}
  if(enemy.kind==='furnace'&&a.element==='wind')add('wind',1.55);
+ if(enemy.kind==='pulse'&&a.element==='earth')add('earth',1.3);
  if(enemy.kind==='conductor'&&a.element==='fire')add('fire',1.6);
  for(const bonus of grooveEngine.affinity(a.groove,enemy.kind))add(bonus.id,bonus.multiplier);
  return list;
@@ -31,7 +32,8 @@ function explain(a,result,enemy,voice='drums'){
  const effective=result.total>0?matchups(a,enemy).sort((x,y)=>y.multiplier-x.multiplier):[];
  const candidates=[];
  const quality=a.performanceQuality;
- if(quality&&quality.confidence>.4&&Math.abs(quality.multiplier-1)>.08)candidates.push({id:'rhythm-quality',priority:2,score:a.power*Math.abs(quality.multiplier-1),text:quality.multiplier>=1?'意図したタイミングを再現 → 演奏再現性で威力上昇':'狙ったズレを再現できていない → 演奏再現性で威力低下',source:quality.multiplier>=1?'repeat':'irregular',tag:quality.multiplier>=1?'安定！':'乱れ'});
+ const evolvingText=(a.structure?.kickVariation??0)>=(a.structure?.snareVariation??0)?'Snareを軸にKickを変化':'Kickを軸にSnareを変化';
+ if(quality&&quality.confidence>.4&&Math.abs(quality.multiplier-1)>.08)candidates.push({id:'rhythm-quality',priority:2,score:a.power*Math.abs(quality.multiplier-1),text:quality.multiplier>=1?(quality.evolving>.45?evolvingText+' → 軸と変化の精度で威力上昇':'意図したタイミングを再現 → 演奏再現性で威力上昇'):'狙ったズレを再現できていない → 演奏再現性で威力低下',source:quality.multiplier>=1?'repeat':'irregular',tag:quality.multiplier>=1?(quality.evolving>.45?'展開！':'安定！'):'乱れ'});
  if(effective.length){
   const m=effective[0];
   const shown=effective.slice(0,2);
@@ -77,11 +79,12 @@ function explain(a,result,enemy,voice='drums'){
  else if(enemy.kind==='ghost'&&(!hitCount||a.element==='earth'))hint='揺れる輪郭を捉えにくい。同じズレ方を繰り返すノリも試そう。';
  else if(enemy.kind==='crystal'&&a.alternation<.34)hint='同じ音だけでは晶殻に響きにくい。低音と高音を交互に試そう。';
  else if(enemy.kind==='furnace')hint='風の刻みに休符を置こう。低音と高音の受け渡し、強打へのBass準備も有効。';
+ else if(enemy.kind==='pulse')hint='拍頭のKickで和音を沈め、その間の余白を活かそう。Bassの長音で強打にも備えよう。';
  else if(enemy.kind==='conductor')hint='火の展開とモチーフの部分変化を試そう。回復には加速、貫通にはSnareで応えよう。';
  else if(!hitCount)hint='今回はダメージなし。一定の間隔や反復で攻撃効率を高めよう。';
  else if(effective.length)hint='この叩き方は敵に有効。違う刻みとも比べてみよう。';
  if(a.groove?.unstable>.55)hint='ズレ方が毎回変わっている。同じ置き方を繰り返すと安定する。';
- if(quality?.multiplier<.85)hint='意図したノリを再現できていない。同じフレーズを同じタイミングで刻む練習をしよう。';
+ if(quality?.multiplier<.85)hint='狙ったタイミングを再現できていない。まずSnareなどの軸を安定させよう。Kickの配置は変えても大丈夫。';
  const main=factors.find(f=>f.priority===2);
  const labels=effective.length?['弱点！',...(main?[main.tag]:[])]:[...(main?[main.tag]:[]),...(a.count?[names[a.element]+'！']:[])];
  return {factors,labels:labels.slice(0,2),weaknesses:effective,hint,hitCount,breakdown:b,elementCause:cause,grooveText:a.groove?grooveEngine.describe(a.groove):'',groove:a.groove,calculation:result.calculation};

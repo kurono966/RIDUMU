@@ -18,11 +18,14 @@
    el('hat').disabled=!hat;
   }
   el('partTitle').textContent=model.title;el('nextAction').textContent=model.instruction;el('phraseProgress').value=model.progress;document.body.dataset.playState=state;
+  el('nextPartLabel').textContent='次 → '+({hat:'ドラム',drums:'ベース',bass:'リード',lead:'ドラム'}[model.step]||'ドラム');
   if(continuousRunning&&state==='recording')el('nextAction').textContent=model.instruction+' · 2小節で次へ / Escで停止';
   const upcoming=upcomingInputTrack();
   if(upcoming)el('nextAction').textContent='次の '+upcoming.voice.toUpperCase()+' も先行入力できます';
   if(autoHat&&state==='ready')el('nextAction').textContent='HATは自動 · '+model.instruction;
   if(root.ElementMeterUI?.instruction&&!upcoming)el('nextAction').textContent=root.ElementMeterUI.instruction+(continuousRunning?' / Escで停止':'');
+  const rogueInstruction=root.RogueUI?.instruction(typeof rogueRun==='undefined'?null:rogueRun);
+  if(rogueInstruction)el('nextAction').textContent=rogueInstruction;
   document.querySelector('#partSteps [data-part=hat]').textContent=autoHat?'1 HAT · AUTO':'1 HAT';
   document.querySelectorAll('#partSteps li').forEach(node=>{if(node.dataset.part===model.step)node.setAttribute('aria-current','step');else node.removeAttribute('aria-current');});
   analysis.dataset.panel=el('result').dataset.panel||'summary';
@@ -70,3 +73,23 @@
  observer.observe(el('result'),{attributes:true,attributeFilter:['hidden','data-panel']});observer.observe(document.querySelector('.console'),{attributes:true,attributeFilter:['class']});
  try{effects(localStorage.getItem('ridumu-effects-open')==='true');}catch{effects(false);}refresh();
 })(globalThis);
+
+
+/* On phones the result is part of the performance flow, not an enemy overlay.
+   Reparent the original node so its data and detail button remain functional. */
+(()=>{
+ if(typeof document==='undefined')return;
+ const game=document.getElementById('game');
+ const consolePanel=game?.querySelector(':scope > .console');
+ const result=document.getElementById('result');
+ const slot=consolePanel?.querySelector('#mobileMoveSlot');
+ if(!game||!consolePanel||!result||!slot)return;
+ const move=()=>{
+  if(globalThis.RidumuLayout)return globalThis.RidumuLayout.placeResult();
+  const mobile=window.matchMedia('(max-width:759px)').matches;
+  if(mobile&&result.parentElement!==slot)slot.appendChild(result);
+  else if(!mobile&&result.parentElement!==game)game.appendChild(result);
+ };
+ window.addEventListener('resize',move,{passive:true});
+ move();
+})();

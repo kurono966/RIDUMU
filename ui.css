@@ -213,13 +213,13 @@
 #game .console.hat-phase>.hat{
   display:flex
 }
-#game .console.hat-phase>.pads,#game .console.hat-phase>.melody-pads{
+#game .console.hat-phase>.performance-input-slot>.pads,#game .console.hat-phase>.performance-input-slot>.melody-pads{
   display:none
 }
-#game .console.seven-notes:not(.hat-phase)>.pads{
+#game .console.seven-notes:not(.hat-phase)>.performance-input-slot>.pads{
   display:none
 }
-#game .console.seven-notes:not(.hat-phase)>.melody-pads{
+#game .console.seven-notes:not(.hat-phase)>.performance-input-slot>.melody-pads{
   display:grid
 }
 #game .console>.pads{
@@ -246,7 +246,7 @@
   gap:6px;
   grid-template-columns:repeat(7,minmax(0,1fr))
 }
-#game .console.four-notes>.melody-pads{
+#game .console.four-notes>.performance-input-slot>.melody-pads{
   grid-template-columns:repeat(4,minmax(0,1fr))
 }
 #game .console .melody-pad{
@@ -267,7 +267,7 @@
   display:none;
   min-height:80px
 }
-#game .pads-collapsed>#hat,#game .pads-collapsed>.pads,#game .pads-collapsed>#melodyPads{
+#game .pads-collapsed>#hat,#game .pads-collapsed>.performance-input-slot>.pads,#game .pads-collapsed>.performance-input-slot>#melodyPads{
   display:none!important
 }
 #game .pads-collapsed>.restore-pads{
@@ -670,7 +670,7 @@ dialog::backdrop{
   #game .console .melody-pad{
     min-height:44px
   }
-  #game .console.four-notes>.melody-pads{
+  #game .console.four-notes>.performance-input-slot>.melody-pads{
     height:74px;
     min-height:74px
   }
@@ -888,7 +888,7 @@ dialog::backdrop{
   #game .console .melody-pad{
     min-height:40px
   }
-  #game .console.four-notes>.melody-pads{
+  #game .console.four-notes>.performance-input-slot>.melody-pads{
     height:64px;
     min-height:64px
   }
@@ -1058,8 +1058,8 @@ dialog::backdrop{
 }
 /* A large, explicit opt-in for the alternate recording workflow. */
 #continuousInput,#autoHat{width:44px;height:28px;accent-color:var(--lime);cursor:pointer;flex-shrink:0}
-#game .console.nine-notes>.melody-pads{grid-template-columns:repeat(9,minmax(0,1fr))}
-@media(max-width:740px),(max-height:500px){#game .console.nine-notes>.melody-pads{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#game .console.nine-notes>.performance-input-slot>.melody-pads{grid-template-columns:repeat(9,minmax(0,1fr))}
+@media(max-width:740px),(max-height:500px){#game .console.nine-notes>.performance-input-slot>.melody-pads{grid-template-columns:repeat(5,minmax(0,1fr))}}
 
 
 /* The interface behaves like a game, not a selectable document.
@@ -1089,3 +1089,311 @@ body.game-ui code {
   -webkit-user-select: none;
   user-select: none;
 }
+
+
+/* Mobile viewport layout: fixed game shell, locally scrollable information. */
+@media (max-width:759px) {
+  html, body.game-ui { width:100%; height:100%; overflow:hidden; overscroll-behavior:none; }
+  #game, #game:has(>.result:not([hidden])) {
+    box-sizing:border-box; width:100%; max-width:none;
+    height:100vh; height:100dvh; min-height:0;
+    padding: max(4px, env(safe-area-inset-top)) 6px max(4px, env(safe-area-inset-bottom));
+    gap:5px; overflow:hidden;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(34px,auto) minmax(95px, 28fr) minmax(0,72fr);
+    grid-template-areas:"header" "arena" "console";
+  }
+  #game>header { min-height:0; flex-wrap:nowrap; overflow:hidden; gap:5px; }
+  #game>header .brand { font-size:clamp(15px,4.5vw,22px); }
+  #game>header button { min-height:32px; padding:4px 7px; }
+  #game>.arena { min-width:0; min-height:0; overflow:hidden; }
+  #game .enemy-info { padding:5px 8px 0; gap:5px; }
+  #game .enemy-info h2 { font-size:clamp(14px,4vw,18px); }
+  #game .enemy-intent { margin:2px 8px; max-height:38px; overflow-y:auto; overscroll-behavior:contain; }
+  #game .battlefield { min-height:0; flex:1 1 auto; }
+  #game .player-strip { padding:5px 8px; flex-shrink:0; }
+  #game>.console {
+    box-sizing:border-box; min-width:0; min-height:0; padding:7px;
+    display:flex; flex-direction:column; gap:4px;
+    overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  #game .performance-heading { flex-shrink:0; }
+  #game #partTitle { font-size:clamp(16px,4.8vw,22px); }
+  #game .next-action { flex-shrink:0; font-size:11px; line-height:1.25; }
+  #game .part-steps { flex-shrink:0; }
+  #game .element-meter, #game .console-top, #game .timeline,
+  #game #hat, #game .pads, #game #melodyPads, #game #restorePads {
+    flex-shrink:0;
+  }
+  #game .timeline { height:44px; min-height:40px; flex:0 0 44px; }
+  #game .console .pad { box-sizing:border-box; height:auto; min-height:52px; padding:7px 9px; }
+  #game .console .melody-pads { box-sizing:border-box; height:auto; min-height:92px; }
+  #game .console.four-notes>.performance-input-slot>.melody-pads { min-height:68px; height:auto; }
+  #game .console .melody-pad { min-height:44px; }
+  #game .controls {
+    position:sticky; bottom:0; z-index:5; flex-shrink:0;
+    margin-top:auto; padding:6px 0 max(2px,env(safe-area-inset-bottom));
+    background:var(--panel); border-top:1px solid #526044;
+  }
+  #game .controls #start, #game .controls .utility-button { min-height:44px; }
+  #game>.result:not([hidden]) {
+    position:absolute; z-index:8; left:6px; right:6px; top:8%;
+    bottom:auto; width:auto; height:auto; max-height:45%;
+    overflow-y:auto; overscroll-behavior:contain; display:block;
+    padding:10px; border-radius:10px;
+  }
+  #game>.result[hidden] { display:none!important; }
+  #game>.result .result-heading { display:flex; }
+  #game>.result .result-content { display:flex; }
+  #game>.result #openResultDetails { min-height:44px; max-width:none; }
+  #game:has(>.result:not([hidden]))>.arena { padding-bottom:0; }
+  #game .effects-panel { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .workspace-dialog, .settings-dialog, .analysis-dialog {
+    max-height:calc(100dvh - 24px); overflow-y:auto; overscroll-behavior:contain;
+  }
+}
+@media (max-width:759px) and (max-height:650px) and (orientation:portrait) {
+  #game, #game:has(>.result:not([hidden])) {
+    grid-template-rows:minmax(32px,auto) minmax(85px,24fr) minmax(0,76fr);
+  }
+  #game>.arena { display:flex; }
+  #game .enemy-info { width:auto; display:flex; flex-direction:row; }
+  #game .battlefield { width:auto; }
+  #game .player-strip { width:auto; }
+  #game .console .pad { min-height:48px; height:auto; }
+  #game .console .melody-pads { min-height:88px; height:auto; }
+}
+@media (max-width:759px) and (orientation:landscape) {
+  #game, #game:has(>.result:not([hidden])) {
+    grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+    grid-template-rows:minmax(30px,auto) minmax(0,1fr);
+    grid-template-areas:"header header" "arena console";
+  }
+  #game>.console { overflow-y:auto; }
+  #game .console .pad { height:auto; min-height:44px; }
+  #game .console .melody-pads { height:auto; min-height:88px; }
+}
+
+
+/* Keep the primary action directly after the performance pads on mobile.
+   A flex auto margin previously created a large empty spacer. */
+@media(max-width:759px) {
+  #game>.console { justify-content:flex-start; }
+  #game>.console .controls {
+    position:relative; bottom:auto; margin-top:4px;
+    padding:5px 0 0; flex:0 0 auto;
+  }
+}
+
+
+/* Let the mobile console hug its contents instead of filling its grid track.
+   The remaining viewport stays outside the bordered console, not as a blank panel. */
+@media(max-width:759px) and (orientation:portrait) {
+  #game>.console {
+    align-self:start;
+    height:max-content;
+    max-height:100%;
+    min-height:0;
+    justify-content:flex-start;
+  }
+}
+
+
+/* A noninteractive buffer prevents stray performance taps hitting Stop. */
+.performance-safety-divider { display:none; }
+@media(max-width:759px) {
+  #game>.console .performance-safety-divider {
+    display:flex; align-items:center; gap:12px;
+    flex:0 0 32px; min-height:32px;
+    color:#929e85; font-size:10px; letter-spacing:.12em;
+    pointer-events:none; user-select:none;
+  }
+  #game>.console .performance-safety-divider::before,
+  #game>.console .performance-safety-divider::after {
+    content:""; flex:1; height:1px; background:#48543f;
+  }
+  #game>.console .controls { margin-top:0; }
+}
+
+
+/* The real attack-name / attack-preparation result now occupies the safety gap. */
+@media(max-width:759px) {
+ #game>.console>.result {
+   position:relative; inset:auto; grid-area:auto;
+   display:block; flex:0 0 auto; width:100%; height:auto;
+   max-height:120px; min-height:0; margin:3px 0;
+   padding:8px 10px; overflow-y:auto; overscroll-behavior:contain;
+   background:#20291d; border:1px solid #536747; border-radius:8px;
+   box-shadow:none;
+ }
+ #game>.console>.result[hidden] { display:none!important; }
+ #game>.console>.result .result-heading { display:flex; }
+ #game>.console>.result .result-content {
+   display:flex; grid-column:auto; grid-row:auto;
+   align-items:center; justify-content:space-between; padding:3px 0;
+ }
+ #game>.console>.result #openResultDetails {
+   display:block; min-height:38px; max-width:none; margin-top:4px;
+ }
+ #game>.console>.result .result-cause,
+ #game>.console>.result .result-feedback { display:none; }
+ #game>.console .performance-safety-divider { flex-basis:24px; min-height:24px; }
+}
+
+
+/* Persistent move slot between performance input and the transport controls. */
+.mobile-move-slot { display:none; }
+@media(max-width:759px) {
+ #game>.console>.mobile-move-slot {
+   display:block; flex:0 0 auto; min-width:0;
+   border:1px solid #536747; border-radius:8px;
+   background:#20291d; overflow:hidden;
+ }
+ #game>.console>.mobile-move-slot .mobile-move-placeholder {
+   display:flex; flex-direction:column; justify-content:center;
+   gap:4px; min-height:55px; padding:9px 12px;
+ }
+ #game>.console>.mobile-move-slot .mobile-move-placeholder strong {
+   font-size:14px; color:var(--lime);
+ }
+ #game>.console>.mobile-move-slot .mobile-move-placeholder small {
+   font-size:10px; color:#b9c5af;
+ }
+ #game>.console>.mobile-move-slot:has(>.result:not([hidden])) .mobile-move-placeholder {
+   display:none;
+ }
+ #game>.console>.mobile-move-slot>.result {
+   position:relative!important; inset:auto!important; grid-area:auto!important;
+   display:block; width:100%; height:auto; max-height:135px;
+   margin:0; padding:8px 10px; overflow-y:auto;
+   border:0; border-radius:0; box-shadow:none;
+   background:transparent;
+ }
+ #game>.console>.mobile-move-slot>.result[hidden] { display:none!important; }
+ #game>.console>.mobile-move-slot>.result .result-heading { display:flex; }
+ #game>.console>.mobile-move-slot>.result .result-content {
+   display:flex; align-items:center; justify-content:space-between;
+   padding:4px 0; gap:8px;
+ }
+ #game>.console>.mobile-move-slot>.result #openResultDetails {
+   display:block; min-height:38px; max-width:none;
+ }
+ #game>.console>.mobile-move-slot>.result .result-cause,
+ #game>.console>.mobile-move-slot>.result .result-feedback { display:none!important; }
+}
+
+
+/* The move display replaces the former '操作メニュー' separator. */
+@media(max-width:759px) {
+ #game>.console>.mobile-move-slot {
+   display:block!important;
+   flex:0 0 auto;
+   min-height:44px;
+   margin:5px 0 7px;
+   border:1px solid #536747;
+   border-radius:8px;
+   background:#20291d;
+ }
+ #game>.console>.mobile-move-slot .mobile-move-placeholder {
+   display:flex;
+   min-height:44px;
+   padding:7px 12px;
+ }
+ #game>.console>.mobile-move-slot:has(>.result:not([hidden])) .mobile-move-placeholder {
+   display:none;
+ }
+ #game>.console>.controls { margin-top:0; }
+}
+
+
+/* Keep the transport and result at identical vertical positions across DRUMS/BASS/LEAD. */
+.performance-input-slot { position:relative; min-width:0; }
+@media(max-width:759px) {
+ #game>.console>.performance-input-slot {
+   position:relative;
+   flex:0 0 96px;
+   height:96px;
+   min-height:96px;
+   overflow:hidden;
+ }
+ #game>.console>.performance-input-slot>.pads,
+ #game>.console>.performance-input-slot>.melody-pads {
+   box-sizing:border-box;
+   position:absolute;
+   inset:0;
+   width:100%;
+   height:96px!important;
+   min-height:96px!important;
+   max-height:96px;
+   margin:0;
+ }
+ #game>.console>.performance-input-slot>.pads[hidden],
+ #game>.console>.performance-input-slot>.melody-pads[hidden] { display:none!important; }
+ #game>.console>.performance-input-slot .pad { height:100%; min-height:0; }
+ #game>.console>.performance-input-slot .melody-pad { min-height:0; height:100%; }
+ #game>.console>.next-action {
+   flex:0 0 auto; height:32px; min-height:32px; max-height:32px;
+   overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical;
+   -webkit-line-clamp:2;
+ }
+ #game>.console>.mobile-move-slot {
+   height:88px; min-height:88px; max-height:88px;
+   overflow-y:auto;
+ }
+ #game>.console>.mobile-move-slot>.result {
+   max-height:88px; overflow-y:auto;
+ }
+}
+
+/* Instrument mode selectors must target pads nested in the fixed input slot. */
+#game .console>.performance-input-slot>.pads { display:flex; gap:12px; }
+#game .console>.performance-input-slot>.melody-pads { display:none; }
+#game .console.hat-phase>.performance-input-slot>.pads,
+#game .console.hat-phase>.performance-input-slot>.melody-pads { display:none!important; }
+#game .console.seven-notes:not(.hat-phase)>.performance-input-slot>.pads { display:none!important; }
+#game .console.seven-notes:not(.hat-phase)>.performance-input-slot>.melody-pads { display:grid!important; }
+#game .console.four-notes>.performance-input-slot>.melody-pads { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#game .console.nine-notes>.performance-input-slot>.melody-pads { grid-template-columns:repeat(9,minmax(0,1fr)); }
+#game .console.pads-collapsed>.performance-input-slot>.pads,
+#game .console.pads-collapsed>.performance-input-slot>.melody-pads { display:none!important; }
+@media(max-width:740px) {
+ #game .console.nine-notes>.performance-input-slot>.melody-pads {
+   grid-template-columns:repeat(5,minmax(0,1fr));
+   grid-template-rows:repeat(2,minmax(0,1fr));
+ }
+ #game .console.nine-notes>.performance-input-slot .melody-pad {
+   height:100%; min-height:0; padding:2px;
+ }
+}
+
+
+/* Drum pads must occupy equal halves of the fixed input area. */
+@media(max-width:759px) {
+ #game>.console>.performance-input-slot>.pads {
+   display:grid;
+   grid-template-columns:repeat(2,minmax(0,1fr));
+   grid-template-rows:minmax(0,1fr);
+   gap:10px;
+   align-items:stretch;
+ }
+ #game>.console>.performance-input-slot>.pads>.pad {
+   box-sizing:border-box;
+   display:flex;
+   width:100%;
+   min-width:0;
+   min-height:0!important;
+   max-height:100%;
+   height:100%!important;
+   margin:0;
+   padding:10px;
+   align-items:center;
+   justify-content:center;
+   gap:10px;
+ }
+ #game>.console>.performance-input-slot>.pads>.pad .key { flex:0 0 auto; }
+ #game>.console>.performance-input-slot>.pads>.pad b { white-space:nowrap; }
+}
+#game .result .timing-accuracy{margin:3px 0;color:#d4f77d;font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums;}
+#game .result #pitchOutcome{position:static;}
+#game .result .result-content:has(.pitch-outcome:not([hidden])){padding-bottom:4px;}

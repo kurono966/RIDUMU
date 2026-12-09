@@ -1,28 +1,29 @@
 const $=id=>document.getElementById(id);
 const enemies=[
  {name:'苔岩の番人',kind:'stone',bpm:82,hp:260,guard:.20,description:'地に根を張る、分厚い岩のからだ。',attack:88,gridSkill:{type:'poison',cells:3,turns:4,power:3}},
- {name:'宙を舞う翼獣',kind:'fly',bpm:150,hp:480,description:'風の流れに乗り、軽やかに身をかわす。',attack:96,intentOrder:['pierce','guard','buff','heavy','guard','special']},
+ {name:'宙を舞う翼獣',kind:'fly',bpm:150,hp:640,description:'風の流れに乗り、軽やかに身をかわす。',attack:96,intentOrder:['pierce','guard','buff','heavy','guard','special']},
  {name:'忘却の自律機',kind:'machine',bpm:120,hp:420,guard:.25,description:'古びた装甲の奥で、回路が明滅する。',attack:104,intentOrder:['buff','pierce','guard','heavy','guard','special']},
  {name:'棘冠の喰らい花',kind:'plant',bpm:100,hp:280,description:'開いた花冠の陰で、棘の蔓が脈打つ。',attack:96,gridSkill:{type:'poison',cells:5,turns:5,power:4}},
  {name:'薄明の残響',kind:'ghost',bpm:72,hp:360,description:'輪郭がほどけ、影だけが遅れて揺れる。',attack:100,intentOrder:['pierce','guard','heal','heavy','guard','special']},
  {name:'晶殻の甲虫',kind:'crystal',bpm:138,hp:340,guard:.30,description:'透明な装甲が、二つの響きを返す。',attack:116},
- {name:'炉心の舞踏獣',kind:'furnace',bpm:108,hp:380,guard:.15,description:'熱を帯びた足取り。風の刻みと休符、低音と高音の掛け合いでいなそう。',attack:110,intentOrder:['heavy','guard','pierce','heal','guard','special']},
+ {name:'炉心の舞踏獣',kind:'furnace',bpm:108,hp:440,guard:.15,description:'熱を帯びた足取り。風の刻みと休符、低音と高音の掛け合いでいなそう。',attack:110,intentOrder:['heavy','guard','pierce','heal','guard','special']},
+ {name:'脈動の浮遊核',kind:'pulse',bpm:78,hp:390,guard:.12,description:'キックのたびに和音が息をする。拍を支えるKickと、その間を活かす演奏で揺さぶろう。',attack:112,intentOrder:['heavy','guard','buff','pierce','heal','special']},
  {name:'終奏の指揮者',kind:'conductor',bpm:126,hp:440,guard:.18,description:'終幕を指揮する影。火の展開とモチーフの変化を、予告に合わせて奏でよう。',attack:118,intentOrder:['buff','pierce','guard','heavy','heal','special']}
 ];
 
 // Game mode and encounter progression; normal mode keeps the original lineup.
 const copyEnemy=enemy=>({...enemy,...(enemy.intentOrder?{intentOrder:[...enemy.intentOrder]}:{}),...(enemy.gridSkill?{gridSkill:{...enemy.gridSkill}}:{})});
 const standardEnemies=enemies.map(copyEnemy);
-let gameMode='normal',rewardChoice='heal',rogueFloor=0;
+let gameMode='normal',rogueRun=null,rogueChoosing=false;
 function prepareMode(mode){
+ globalThis.StageFX?.reset();
  globalThis.ExperienceUI?.clearAdvice?.();
  gameMode=mode==='roguelite'?'roguelite':'normal';
+ recordingAudioGear=null;lastAudioGear=[];savedAudioRig=null;
  const ordered=standardEnemies.map(copyEnemy);
- if(gameMode==='roguelite'){
-  for(let i=ordered.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ordered[i],ordered[j]]=[ordered[j],ordered[i]];}
- }
+ rogueRun=gameMode==='roguelite'?RogueRun.create(standardEnemies):null;
+ if(rogueRun)ordered[0]=copyEnemy(rogueRun.current.enemy);
  enemies.splice(0,enemies.length,...ordered);
- rogueFloor=0;rewardChoice='heal';
  if(typeof stage!=='undefined'){
   stage=0;hp=100;turn=1;enemyHp=enemies[0].hp;
   shield=0;cycleBass=null;cycleLead=null;cycleEnsemble=null;
@@ -31,31 +32,28 @@ function prepareMode(mode){
  }
  document.body.dataset.gameMode=gameMode;
  const badge=document.getElementById('modeBadge');
- if(badge)badge.textContent=gameMode==='roguelite'?'ROGUELITE · FLOOR 1':'STANDARD';
+ if(badge)badge.textContent=gameMode==='roguelite'?'ROGUELITE · 1 / 8':'STANDARD';
+ renderRogueRun();
+ if(rogueRun)$('start').textContent='機材を選んで出発 ↗';
 }
-function applyRogueReward(){
- if(gameMode!=='roguelite')return;
- if(rewardChoice==='heal')hp=Math.min(100,hp+45);
- else if(rewardChoice==='weaken')enemies[stage].attack=Math.max(1,Math.round(enemies[stage].attack*.8));
- else if(rewardChoice==='break')enemyHp=Math.max(1,Math.round(enemyHp*.82));
- rogueFloor++;
- const badge=document.getElementById('modeBadge');
- if(badge)badge.textContent='ROGUELITE · FLOOR '+(rogueFloor+1);
+function renderRogueRun(){
+ globalThis.RogueUI?.render(rogueRun,{hp,shield});
+ syncRunAudio();
 }
-function chooseRogueReward(){
- const dialog=document.getElementById('rogueRewardDialog');
- if(!dialog||gameMode!=='roguelite')return Promise.resolve();
- return new Promise(resolve=>{
-  const choose=event=>{
-   const button=event.target.closest('[data-rogue-reward]');
-   if(!button)return;
-   rewardChoice=button.dataset.rogueReward;
-   dialog.removeEventListener('click',choose);
-   dialog.close();resolve();
-  };
-  dialog.addEventListener('click',choose);
-  dialog.showModal();
- });
+function playerShieldCapacity(){return rogueRun?(globalThis.RogueRun?.shieldCapacity?.(rogueRun.gear)??90):90;}
+async function chooseRogueReward(){
+ if(!rogueRun)return false;
+ const run=rogueRun,oldFloor=run.floor;
+ const advanced=await RogueUI.progress(run,standardEnemies,{hp:()=>hp,heal:amount=>{hp=Math.min(100,hp+amount);update();},refresh:renderRogueRun});
+ if(!advanced||rogueRun!==run)return false;
+ if(run.floor!==oldFloor){
+  globalThis.StageFX?.reset();
+  stage=run.floor-1;enemies[stage]=copyEnemy(run.current.enemy);enemyHp=enemies[stage].hp;
+  turn=1;shield=0;cycleBass=null;cycleLead=null;cycleEnsemble=null;
+  tracks.clear();lastMix=null;hatNotes=[];hatReady=false;lastHat=[];
+  state='ready';resetGridHazards();$('result').hidden=true;update();ready();
+ }else{state='ready';ready();}
+ renderRogueRun();$('start').focus();return true;
 }
 const elements={earth:['土','重震','#d4f77d'],wind:['風','風裂','#9adfd5'],fire:['火','烈火','#ffa26d'],lightning:['雷','雷走','#c6b0ff']};
 const instruments=[
@@ -118,6 +116,14 @@ let lastInstrument='drums';
 const tracks=new Map();
 let lastMix=null;
 let masterOutput=null,drumOutput=null,battleWaveform=null;
+let rogueAudio=null,savedAudioRig=null,recordingAudioGear=null,lastAudioGear=[];
+function syncRunAudio(resetAt=null){
+ if(!rogueAudio)return;
+ const gear=savedAudioRig?.gear??(gameMode==='roguelite'?rogueRun?.gear??[]:[]),bpm=savedAudioRig?.bpm??timing().bpm;
+ rogueAudio.configure(gear,bpm,resetAt);rogueAudio.setMuted(muted);
+}
+globalThis.startSavedAudio=(gear=[],bpm=120,start=ctx?.currentTime,owner='history')=>{savedAudioRig={gear,bpm,owner};syncRunAudio(start);};
+globalThis.stopSavedAudio=owner=>{if(savedAudioRig?.owner===owner){savedAudioRig=null;syncRunAudio();}};
 let enemyMusic=null;
 let attackMusicWindow=null;
 let savedMusicWindow=null,musicSnapshot=null,recordingAccompaniment=null,lastAccompaniment=null;
@@ -137,7 +143,8 @@ function syncEnemyMusic(){
  enemyMusic.setMuted(muted);
  if(document.hidden||(!performing&&!replay))enemyMusic.stop();else enemyMusic.start(replay?replay.start:recordAudioAt,replay?replay.end:recordAudioAt+timing().duration);
  $('enemyBpm').textContent='BPM '+(snapshot?.bpm??timing().bpm)+' · '+enemyMusic.state.chord;
- $('enemyBpm').title=snapshot?snapshot.chords.map(c=>c.name).join(' → '):EnemyMusic.progression(enemies[stage].kind).chords.map(id=>EnemyMusic.chords[id].name).join(' → ');
+ const chordNames=snapshot?snapshot.chords.map(c=>c.name).join(' → '):EnemyMusic.progression(enemies[stage].kind).chords.map(id=>EnemyMusic.chords[id].name).join(' → '),chordRhythm=snapshot?.rhythm??(!snapshot?EnemyMusic.rhythm?.(enemies[stage].kind):null);
+ $('enemyBpm').title=chordNames+(chordRhythm?' / '+chordRhythm.name+'：'+chordRhythm.description:'');
 }
 const performanceFilter=globalThis.PerformanceFilter;
 let filterAutomation=[],filterTracks=new Map(),filterLastMix=[];
@@ -151,21 +158,28 @@ function captureSynth(voice){
  appendSynthPoint(synthRecording,voice,recordAudioAt);
 }
 function appendSynthPoint(snapshot,voice,recordAt){const t=ctx.currentTime-recordAt;if(t<-30||t>timing().duration)return;const point={t:+t.toFixed(6),...Synth.current(voice)},events=snapshot.events,prev=events.at(-1);if(prev&&point.t===prev.t)events[events.length-1]=point;else events.push(point);}
-function recordedSynth(voice,noteTime,mix=lastMix){const snapshot=mix?.find(t=>t.voice===voice)?.synth;return snapshot?{snapshot,noteTime}:undefined;}
+function recordedSynth(voice,note,mix=lastMix){const snapshot=mix?.find(t=>t.voice===voice)?.synth;return snapshot?{snapshot,noteTime:Synth.noteTime(note)}:undefined;}
 function soundTimeline(mix,voice,damages,duration){
  const playable=mix.map(track=>Synth.voices.includes(track.voice)?{...track,notes:Synth.monoNotes(track.notes)}:track);
  const timeline=Rhythm.mixTimeline(playable,voice,damages,duration);
  for(let i=0;i<timeline.events.length;i++){
   const e=timeline.events[i],snapshot=mix.find(t=>t.voice===e.voice)?.synth;if(!snapshot)continue;
   const next=timeline.events.slice(i+1).find(n=>n.voice===e.voice);
-  const tail=e.at+(e.duration??.17)+Synth.at(snapshot,e.time+(e.duration??.17)).patch.release+.025;
+  const tail=e.at+(e.duration??.17)+Synth.at(snapshot,Synth.noteTime(e)+(e.duration??.17)).patch.release+.025;
   timeline.duration=Math.max(timeline.duration,Math.min(tail,next?.at??Infinity));
  }
  return timeline;
 }
 function toneProfile(voice){const snap=synthTracks.get(voice);return globalThis.Synth&&snap?Synth.profile(snap,Quantize.render(tracks.get(voice)??[],lastBpm,lastDuration),lastDuration):{fire:0,water:0,wind:0,earth:0};}
 function toneResult(voice){if(!globalThis.Synth)return '';const p=toneProfile(voice);if(!Object.values(p).some(Boolean))return voice.toUpperCase()+'：無音・音色補正なし';return voice.toUpperCase()+' 音色：'+Synth.describe(p);}
-function showToneResult(voices){const el=$('timbreResult');if(el)el.textContent=voices.length?'音色は属性を変えません。短音・長音の演奏との相性が戦闘スタイルに影響します。':'';}
+function showToneResult(voices){
+ const el=$('timbreResult');if(!el)return;if(!voices.length){el.textContent='';return;}
+ const results=voices.map(voice=>[voice,Synth.style(synthTracks.get(voice),tracks.get(voice)??[],lastDuration)]);
+ const lines=['録音した音色と演奏の補正（Attack・Releaseと音の長さ）',...results.map(([voice,result])=>Synth.combatText(result,voice))];
+ if(voices.includes('lead')){const multiplier=1+results.reduce((sum,[,r])=>sum+(r.attack-1)*.5,0);lines.push('合算した攻撃音色倍率 ×'+multiplier.toFixed(3));}
+ if(Number.isFinite(cycleBass?.rawShield)){const bassDelta=cycleBass.shield-cycleBass.rawShield,leadResult=results.find(([v])=>v==='lead')?.[1],leadDelta=leadResult?Math.round(cycleBass.rawShield*(leadResult.shield-1)*.5):0;lines.push(`音色による盾生成の増減：Bass ${bassDelta>=0?'+':''}${bassDelta}`+(leadResult?` / Lead ${leadDelta>=0?'+':''}${leadDelta}`:'')+'（盾上限を適用する前）');}
+ lines.push('音色は属性を変えません。波形・Filter・LFO・Drive等は音作りのための項目です。');el.textContent=lines.join('\n');
+}
 if(globalThis.Synth)Synth.subscribe(captureSynth);
 function filterCapture(){if(!ctx||!recordAudioAt||!['countin','recording'].includes(state))return;const t=ctx.currentTime-recordAudioAt;if(t<0||t>timing().duration)return;const point={t:+t.toFixed(3),amount:performanceFilter.state.amount,mode:performanceFilter.state.mode,volume:performanceFilter.state.volume};const prev=filterAutomation.at(-1);if(!prev||t-prev.t>.045||prev.mode!==point.mode)filterAutomation.push(point);else filterAutomation[filterAutomation.length-1]=point;}
 function clearFilterPlayback(){filterPlaybackTimers.forEach(clearTimeout);filterPlaybackTimers=[];}
@@ -200,8 +214,8 @@ function anticipateTrackInput(type,source,pitch){
  playInput(type,source,event,pitch,target.voice,target.recordAt+timing().duration);
  return true;
 }
-let autoHat=false;
-try{autoHat=localStorage.getItem('ridumu-auto-hat')==='true';}catch{}
+let autoHat=true;
+try{autoHat=localStorage.getItem('ridumu-auto-hat')!=='false';}catch{}
 const autoHatControl=$('autoHat');
 if(autoHatControl){
  autoHatControl.checked=autoHat;
@@ -274,6 +288,7 @@ let state='ready',stage=0,hp=100,enemyHp=enemies[0].hp,turn=1,notes=[],last=[],s
 const gridHazards=GridHazards.create(32);
 let poisonFlashTimer,poisonToastTimer,gridSkillWave=0;
 function renderGridHazards(){
+ renderRogueRun();
  const hazards=gridHazards.active(turn).filter(h=>h.type==='poison');
  $('hazardBar').hidden=!hazards.length;
  const ended=['over','cleared'].includes(state)||enemyHp<=0||hp<=0;
@@ -333,6 +348,7 @@ function updatePhaseUI(){
  const isHat=phase==='hat';document.querySelector('.console').classList.toggle('hat-phase',isHat);
  $('phaseLabel').textContent=isHat?'1 / 2 · HI-HAT':instrumentForTurn(turn).name+' / '+({drums:'攻撃',bass:'シールド',lead:'支援'}[instrumentForTurn(turn).id]);
  $('hat').disabled=!isHat;
+ globalThis.StageFX?.phase(isHat?'hat':instrumentForTurn(turn).id);
 }
 async function countIn(nextPhase='hat',continuationAt=null){
  globalThis.ExperienceUI?.reset();
@@ -355,6 +371,7 @@ async function countIn(nextPhase='hat',continuationAt=null){
  if(token!==run)return;
  const {beat,duration,bpm}=timing(),hasCountIn=!continuousRunning||continuationAt===null;
  const recordAt=hasCountIn?ctx.currentTime+.06+4*beat:continuationAt,origin=hasCountIn?recordAt-4*beat:recordAt;
+ recordingAudioGear=globalThis.RogueAudio?.snapshot(gameMode==='roguelite'?rogueRun?.gear??[]:[])??[];syncRunAudio(recordAt);
  recordAudioAt=recordAt;filterAutomation=[{t:0,amount:performanceFilter.state.amount,mode:performanceFilter.state.mode,volume:performanceFilter.state.volume}];beginSynthRecording();started=performance.now()+(recordAt-ctx.currentTime)*1000;
  recordingAccompaniment=globalThis.EnemyMusic?.snapshot?.(enemies[stage].kind,bpm)??null;
  if(anticipated?.synth){synthRecording=anticipated.synth;appendSynthPoint(synthRecording,anticipated.voice,recordAt);}
@@ -374,7 +391,7 @@ async function countIn(nextPhase='hat',continuationAt=null){
   if(now>=recordAt+duration){enemyMusic?.stop();releaseAllInputs(recordAt+duration,pendingTrackInput);}
   while(backingIndex<backing.length&&recordAt+backing[backingIndex].time<now+.1){
    const event=backing[backingIndex++],at=recordAt+event.time;
-   if(at>=now||(continuousRunning&&at>=now-.1))sound(event.type,Math.max(at,now),event.voice,event.voice==='hat'?.85:.6,event.duration,event.pitch,event.midi,undefined,recordedSynth(event.voice,event.time));
+   if(at>=now||(continuousRunning&&at>=now-.1))sound(event.type,Math.max(at,now),event.voice,backingVolume(event.voice),event.duration,event.pitch,event.midi,undefined,recordedSynth(event.voice,event));
   }
   // Keep the opening four beats and a beat guide throughout manual Hat input.
   // Continuous part-to-part handoffs still have no added count-in.
@@ -419,7 +436,13 @@ function stopContinuousInput(){
  notes=[];synthRecording=null;filterAutomation=[];recordAudioAt=null;visualBeat=-1;
  document.querySelector('.console').classList.remove('recording');ready();
 }
-function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();masterOutput=ctx.createDynamicsCompressor();masterOutput.threshold.value=-12;masterOutput.ratio.value=6;drumOutput=performanceFilter.connect(ctx,masterOutput);if(globalThis.BattleWaveform){battleWaveform=BattleWaveform.connect(ctx,masterOutput,$('battleWaveform'),{output:ctx.destination});battleWaveform.setVoice(instrumentForTurn(turn).id);}else masterOutput.connect(ctx.destination);}if(ctx.state==='suspended')ctx.resume();syncEnemyMusic();}
+function createMasterOutput(context){
+ // Peak protection, rather than continuous mix compression. A broad knee here
+ // made backing hits reshape the lead even below the old -12 dB threshold.
+ const output=context.createDynamicsCompressor();output.threshold.value=-3;output.knee.value=0;output.ratio.value=12;output.attack.value=.003;output.release.value=.12;return output;
+}
+const backingVolume=voice=>voice==='hat'?.85:.6;
+function audio(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();masterOutput=createMasterOutput(ctx);drumOutput=performanceFilter.connect(ctx,masterOutput);let monitored=masterOutput;if(globalThis.RogueAudio){rogueAudio=RogueAudio.create(ctx,masterOutput);masterOutput.connect(rogueAudio.masterInput);Synth.engine(ctx,masterOutput).setPartOutputs(rogueAudio.parts);monitored=rogueAudio.output;}if(globalThis.BattleWaveform){battleWaveform=BattleWaveform.connect(ctx,monitored,$('battleWaveform'),{output:ctx.destination});battleWaveform.setVoice(instrumentForTurn(turn).id);}else monitored.connect(ctx.destination);}if(ctx.state==='suspended')ctx.resume();syncRunAudio();syncEnemyMusic();}
 const heldInputs=new Map(), pitchedVoices=new Set();
 function pitchedSound(type,t,voice,volume=1,duration,pitch,midi,recorded){
  const bass=voice==='bass',frequency=Number.isInteger(midi)?440*2**((midi-69)/12):Number.isInteger(pitch)&&pitch>=0&&pitch<melodyScale.length?(bass?65.406:261.626)*2**(melodyScale[pitch]/12):bass?(type==='kick'?65.406:97.999):(type==='kick'?261.626:311.127);
@@ -468,7 +491,7 @@ function sampleSound(type,when,volume=1){
   if(muted)return false;
   const at=Math.max(ctx.currentTime,when??ctx.currentTime);
   const played=(samples.playVoice??samples.play)(ctx,type,at,volume,drumOutput??masterOutput??ctx.destination);
-  if(played&&type==='kick')Synth.engine(ctx,masterOutput??ctx.destination).duckForKick(at,volume);
+  if(played&&type==='kick'){Synth.engine(ctx,masterOutput??ctx.destination).duckForKick(at,volume);enemyMusic?.duckForKick?.(at,volume);}
   return played;
  };
  const played=play();if(!played)samples.ready.then(play);return played;
@@ -482,7 +505,7 @@ function sound(type,when,voice=instrumentForTurn(turn).id,volume=1,duration,pitc
  return pitchedSound(type,t,voice,volume,duration,pitch,midi,recorded);
 }
 function flash(type){$(type).classList.add('active');setTimeout(()=>$(type).classList.remove('active'),90);}
-function stopReplay(){stopSavedMusic('result');clearFilterPlayback();globalThis.stopHistoryPlayback?.();if(replaying)for(const voice of pitchedVoices)voice.release();replayTimers.forEach(clearTimeout);replayTimers=[];replaying=false;$('replay').textContent='▶ リズムを再生';}
+function stopReplay(){stopSavedMusic('result');globalThis.stopSavedAudio('result');clearFilterPlayback();globalThis.stopHistoryPlayback?.();if(replaying)for(const voice of pitchedVoices)voice.release();replayTimers.forEach(clearTimeout);replayTimers=[];replaying=false;$('replay').textContent='▶ リズムを再生';}
 function input(type,source,pitch){
  if(debugDamagePlan)return;
  recordingAdvance?.();
@@ -585,7 +608,7 @@ $('pitchSetup').onclick=()=>{
 $('pitchVoice').onchange=renderPitchEditor;$('pitchMode').onchange=renderPitchEditor;
 $('closePitch').onclick=()=>{$('pitchDialog').close();};
 $('resetPitch').onclick=()=>{const voice=$('pitchVoice').value,mode=$('pitchMode').value;defaultPitches(voice,mode).forEach((midi,index)=>setKeyPitch(voice,mode,index,midi));renderPitchEditor();};
-$('sound').onclick=()=>{releaseAllInputs();for(const voice of pitchedVoices)voice.release();muted=!muted;if(!ctx)audio();enemyMusic?.setMuted(muted);$('sound').textContent=muted?'音 OFF':'音 ON';$('sound').setAttribute('aria-pressed',String(!muted));};
+$('sound').onclick=()=>{releaseAllInputs();for(const voice of pitchedVoices)voice.release();muted=!muted;if(!ctx)audio();enemyMusic?.setMuted(muted);rogueAudio?.setMuted(muted);$('sound').textContent=muted?'音 OFF':'音 ON';$('sound').setAttribute('aria-pressed',String(!muted));};
 $('quantizeMode').onchange=()=>{
  if(!['ready','cleared','over'].includes(state)){$('quantizeMode').value=quantizeMode;return;}
  quantizeMode=$('quantizeMode').value;
@@ -604,6 +627,24 @@ function ready(label='演奏開始 ↗'){
  if(gridHazards.active().length)$('hint').textContent='SPACEで開始 · 紫の帯は毒。入力は可能。';
 }
 let debugDamagePlan=null;
+// Change encounters only while no asynchronous combat resolution is running.
+globalThis.debugSelectEnemy=kind=>{
+ if(!(new URLSearchParams(globalThis.location?.search??'').get('debug')==='1'||globalThis.location?.hash==='#debug'))return false;
+ if(!['ready','cleared','over','countin','recording'].includes(state)||rogueChoosing)return false;
+ const index=standardEnemies.findIndex(e=>e.kind===kind);if(index<0)return false;
+ if(['countin','recording'].includes(state))stopContinuousInput();
+ run++;clearInterval(clockTimer);clockTimer=null;continuousRunning=false;continuousResume=false;recordingAdvance=null;debugDamagePlan=null;
+ releaseAllInputs();stopReplay();enemyMusic?.stop();savedMusicWindow=null;attackMusicWindow=null;musicSnapshot=null;
+ for(const voice of pitchedVoices)voice.release();
+ pendingTrackInput=null;recordAudioAt=null;recordingAccompaniment=null;recordingAudioGear=null;lastAudioGear=[];savedAudioRig=null;notes=[];last=[];lastMix=null;lastAccompaniment=null;activeReport=null;visualBeat=-1;attackPlayhead=null;
+ tracks.clear();synthTracks.clear();filterTracks.clear();filterLastMix=[];synthRecording=null;filterAutomation=[];
+ hatNotes=[];lastHat=[];hatReady=false;shield=0;cycleBass=null;cycleLead=null;cycleEnsemble=null;
+ gameMode='normal';rogueRun=null;document.body.dataset.gameMode='normal';
+ enemies.splice(0,enemies.length,...standardEnemies.map(copyEnemy));stage=index;turn=1;hp=100;enemyHp=enemies[stage].hp;
+ state='ready';resetGridHazards();globalThis.ElementMeterUI?.reset();globalThis.captureEvaluationDebug?.(null);
+ $('result').hidden=true;document.querySelector('.console').classList.remove('recording');
+ $('modeBadge').textContent='DEV · ENCOUNTER';renderRogueRun();update();ready();return true;
+};
 globalThis.autoInputDamageChart=mode=>{
  if(!(new URLSearchParams(globalThis.location?.search??'').get('debug')==='1'||globalThis.location?.hash==='#debug'))return false;
  if(state!=='ready'||instrumentForTurn(turn).id!=='drums')return false;
@@ -614,21 +655,22 @@ globalThis.autoInputDamageChart=mode=>{
  countIn('parts');return true;
 };
 function startTurn(){advanceGridHazards();if(!continuousResume)prepareTracksForTurn();continuousResume=false;return countIn(nextRecordingPhase());}
-let rogueRewardConfirmed=false;
 $('start').addEventListener('click',async event=>{
- if(gameMode!=='roguelite'||state!=='cleared'||rogueRewardConfirmed)return;
+ if(gameMode!=='roguelite')return;
+ if(rogueChoosing){event.stopImmediatePropagation();return;}
+ if(!['ready','cleared','over'].includes(state)||state==='ready'&&rogueRun?.phase==='battle')return;
  event.stopImmediatePropagation();
- await chooseRogueReward();
- rogueRewardConfirmed=true;
- $('start').click();
- rogueRewardConfirmed=false;
+ rogueChoosing=true;
+ try{if(state==='over')prepareMode('roguelite');await chooseRogueReward();}
+ finally{rogueChoosing=false;renderRogueRun();}
 },true);
 $('start').onclick=()=>{
+ if(rogueRun&&rogueRun.phase!=='battle')return;
  if(continuousRunning&&['countin','recording','attack','enemyAttack'].includes(state)){stopContinuousInput();return;}
  audio();stopReplay();
- if(['over','cleared'].includes(state)){shield=0;cycleBass=null;cycleLead=null;cycleEnsemble=null;}
+ if(['over','cleared'].includes(state)){globalThis.StageFX?.reset();shield=0;cycleBass=null;cycleLead=null;cycleEnsemble=null;}
  if(state==='over'){if(gameMode==='roguelite')prepareMode('roguelite');else{enemies.splice(0,enemies.length,...standardEnemies.map(copyEnemy));resetGridHazards();tracks.clear();lastMix=null;hatNotes=[];hatReady=false;lastHat=[];stage=0;hp=100;turn=1;enemyHp=enemies[0].hp;$('result').hidden=true;update();}}
- else if(state==='cleared'){resetGridHazards();stage++;enemyHp=enemies[stage].hp;if(gameMode==='roguelite')applyRogueReward();else hp=Math.min(100,hp+28);turn=1;update();}
+ else if(state==='cleared'){if(gameMode==='roguelite')return;resetGridHazards();stage++;enemyHp=enemies[stage].hp;hp=Math.min(100,hp+28);turn=1;update();}
  else if(state!=='ready')return;
  continuousRunning=continuousInput;startTurn();
 };
@@ -640,7 +682,7 @@ let shield=0,cycleBass=null,cycleLead=null,cycleEnsemble=null;
 let feedbackCarryShield=0;
 const battleRound=()=>Math.floor((turn-1)/3)+1;
 const currentZones=()=>GridEffects.create(battleRound(),stage);
-const attackNames={stone:'岩腕の叩きつけ',fly:'翼の突進',machine:'電撃放射',plant:'毒棘の噴射',ghost:'残響の衝撃波',crystal:'晶殻の衝撃波',furnace:'炉心の踏み鳴らし',conductor:'終奏の指揮棒'};
+const attackNames={stone:'岩腕の叩きつけ',fly:'翼の突進',machine:'電撃放射',plant:'毒棘の噴射',ghost:'残響の衝撃波',crystal:'晶殻の衝撃波',furnace:'炉心の踏み鳴らし',pulse:'脈動の圧力波',conductor:'終奏の指揮棒'};
 // Each enemy cycles through three clearly telegraphed tactics. The choice is
 // stable throughout HAT / DRUMS / BASS / LEAD of the same battle round.
 function enemyIntent(){
@@ -662,7 +704,12 @@ function renderBattlePlan(){
  const ended=['over','cleared'].includes(state)||enemyHp<=0||hp<=0;
  $('enemyIntent').hidden=ended;
  const intent=enemyIntent();
- $('enemyIntent').textContent=ended?'':`予告：${intent.name} / ${intent.power?'威力 '+enemyIntentDamage(intent)+' · Bass '+PerformanceCombat.attackBeat(intent)+'拍目で防御準備':'非攻撃'}${intent.pierce?' · 盾40%貫通':''}${intent.poison?' · 毒汚染':''} · LEAD後｜${intent.hint}`;
+ if(!globalThis.EnemyState)$('enemyIntent').textContent=ended?'':`予告：${intent.name} / ${intent.power?'威力 '+enemyIntentDamage(intent)+' · Bass '+PerformanceCombat.attackBeat(intent)+'拍目で防御準備':'非攻撃'}${intent.pierce?' · 盾40%貫通':''}${intent.poison?' · 毒汚染':''} · LEAD後｜${intent.hint}`;
+ if(globalThis.EnemyState){
+  const enemy=enemies[stage],base=standardEnemies.find(e=>e.kind===enemy.kind),actionEnemy={...enemy,attackCap:enemy.attackCap??Math.round(base.attack*1.6)};
+  const forecast=PerformanceCombat.enemyAction(actionEnemy,enemyHp,intent,{guardBreak:0,healBlock:0,buffSuppress:0})??{};
+  EnemyState.render(document,enemy,{baseAttack:enemy.baseAttack??base.attack,hp:enemyHp,intent,damage:enemyIntentDamage(intent),forecast,ended});
+ }
  const names=[];
  const hazards=gridHazards.active(turn).filter(h=>h.type==='poison');
  if(hazards.length)names.push(...hazards.map(h=>`毒：${h.slots.map(q=>q+1).join('・')}番 / −${h.power}HP / 残${h.remainingTurns}パート`));
@@ -672,7 +719,7 @@ function renderBattlePlan(){
 function rememberSequence(kind,mix=lastMix){
  globalThis.captureEvaluationDebug?.({parts:Array.from(tracks),hats:hatNotes,bpm:lastBpm,duration:lastDuration,zones:currentZones(),enemy:{...enemies[stage],intentId:enemyIntent().id}});
  const rawTracks=Array.from(tracks,([voice,notes])=>({voice,notes}));if(hatNotes.length)rawTracks.push({voice:'hat',notes:hatNotes});
- globalThis.captureHistory?.({tracks:mix??[],rawTracks,...(lastAccompaniment?{accompaniment:lastAccompaniment}:{}),bpm:lastBpm,duration:lastDuration,enemy:enemies[stage].name,turn:battleRound(),kind:'attack',title:instruments.find(i=>i.id===lastInstrument).name+' / '+$('moveName').textContent});
+ globalThis.captureHistory?.({tracks:mix??[],rawTracks,audioGear:lastAudioGear,...(lastAccompaniment?{accompaniment:lastAccompaniment}:{}),bpm:lastBpm,duration:lastDuration,enemy:enemies[stage].name,turn:battleRound(),kind:'attack',title:instruments.find(i=>i.id===lastInstrument).name+' / '+$('moveName').textContent});
 }
 function enemyAttackSound(kind){
  if(muted||!ctx)return;
@@ -688,12 +735,15 @@ async function enemyCounter(a,report,result){
  const tactic=a.tactics??PerformanceCombat.tactics(a,cycleBass,cycleLead,intent);
  const tacticalText=tactic.value>.05?`${tactic.label} ${Math.round(tactic.value*100)}% / `:'';
  $('status').textContent='ENEMY / '+intent.name;$('hint').textContent=intent.hint;
- $('enemy').classList.add('enemy-charge');await wait(550);$('enemy').classList.remove('enemy-charge');
- reactEnemy('strike');battleWaveform?.trigger('enemy');$('arena').dataset.attack=enemies[stage].kind;$('arena').classList.add('enemy-impact');enemyAttackSound(enemies[stage].kind);
+ globalThis.StageFX?.intent(intent.id,true);$('enemy').classList.add('enemy-charge');await wait(550);$('enemy').classList.remove('enemy-charge');globalThis.StageFX?.intent(intent.id,false);
+ if(intent.power){reactEnemy('strike');battleWaveform?.trigger('enemy');$('arena').dataset.attack=enemies[stage].kind;$('arena').classList.add('enemy-impact');enemyAttackSound(enemies[stage].kind);}
+ else reactEnemy(intent.id);
  await wait(180);
  // Non-attacking actions resolve after the player's full performance and do not damage HP.
  if(!intent.power){
   const enemy=enemies[stage];
+  const beforeAction={guard:enemy.guard??0,attack:enemy.attack,hp:enemyHp};
+  const forecastAction=PerformanceCombat.enemyAction({...enemy,attackCap:enemy.attackCap??Math.round(standardEnemies.find(e=>e.kind===enemy.kind).attack*1.6)},enemyHp,intent,{guardBreak:0,healBlock:0,buffSuppress:0});
   let message='';
   if(intent.id==='guard'){
    const before=enemy.guard??0;enemy.guard=PerformanceCombat.enemyAction(enemy,enemyHp,intent,tactic).guard;
@@ -702,12 +752,13 @@ async function enemyCounter(a,report,result){
    const healed=PerformanceCombat.enemyAction(enemy,enemyHp,intent,tactic).healed;
    enemyHp+=healed;message='敵がHPを '+healed+' 回復';
   }else if(intent.id==='buff'){
-   const old=enemy.attack;enemy.attack=PerformanceCombat.enemyAction({...enemy,attackCap:Math.round(standardEnemies.find(e=>e.kind===enemy.kind).attack*1.6)},enemyHp,intent,tactic).attack;
+   const old=enemy.attack;enemy.attack=PerformanceCombat.enemyAction({...enemy,attackCap:enemy.attackCap??Math.round(standardEnemies.find(e=>e.kind===enemy.kind).attack*1.6)},enemyHp,intent,tactic).attack;
    message='敵の攻撃力 '+old+' → '+enemy.attack;
   }
   $('arena').classList.remove('enemy-impact','guard-flash');
+  const actionNotice=globalThis.EnemyState?.record(enemy,{type:intent.id,before:beforeAction,after:{guard:enemy.guard??0,attack:enemy.attack,hp:enemyHp},forecast:forecastAction});
   message=tacticalText+message;
-  $('impact').textContent=message;
+  $('impact').textContent=actionNotice?actionNotice.headline+' / '+actionNotice.short:message;
   $('summaryHint').textContent=message;
   $('detailHint').textContent+=' / '+message;
   update();
@@ -722,7 +773,8 @@ async function enemyCounter(a,report,result){
  const leadDown=cycleLead?.pitch?.effects?.weaken??0;
  const specialCounter=intent.id==='special'&&!intent.poison&&leadDown>=.05?.25:0;
  const received=PerformanceCombat.counterAttack(hp,shield,enemyIntentDamage(intent)*(1-specialCounter),intent,reduction,tactic),piercing=received.pierce;
- shield=received.shield;renderBattlePlan();
+ globalThis.EnemyState?.record(enemies[stage],{type:intent.id,received});
+ shield=received.shield;renderBattlePlan();globalThis.StageFX?.guard(received);
  $('impact').style.color='#8edcdd';$('impact').textContent=received.absorbed?'SHIELD −'+received.absorbed:'';
  if(received.absorbed){$('arena').classList.add('guard-flash');await wait(260);}
  hp=received.hp;update();$('impact').style.color='#ffa26d';$('impact').textContent=received.damage?'−'+received.damage+' HP':'BLOCK';
@@ -735,9 +787,10 @@ async function enemyCounter(a,report,result){
 let enemyReactionTimer;
 function reactEnemy(kind,element='earth'){
  const enemy=$('enemy');
- for(const name of ['hit','weak','dodge','stun','burn','strike','evaded','guard','poison'])enemy.classList.remove('react-'+name);
+ for(const name of ['hit','weak','dodge','stun','burn','strike','evaded','guard','poison','heal','buff'])enemy.classList.remove('react-'+name);
  clearTimeout(enemyReactionTimer);void enemy.offsetWidth;
  enemy.style.setProperty?.('--impact-color',elements[element]?.[2]??'#d4f77d');enemy.classList.add('react-'+kind);
+ globalThis.EnemyArt?.react(enemy,kind);
  enemyReactionTimer=setTimeout(()=>enemy.classList.remove('react-'+kind),kind==='stun'?750:kind==='burn'?650:380);
 }
 let attackPlayhead=null;
@@ -749,6 +802,7 @@ async function playbackAttack(result,color,attackVoice=lastInstrument){
  $('hint').textContent='重ねたリズムを再生。Drumsが攻撃、Bassが盾、Leadが支援になる。';
  $('damage').textContent='0';
  const origin=ctx.currentTime+.06;
+ globalThis.startSavedAudio(lastAudioGear,lastBpm,origin-timeline.offset,'attack');
  enemyMusic?.stop();attackMusicWindow={start:origin-timeline.offset,end:origin-timeline.offset+lastDuration,accompaniment:lastAccompaniment??globalThis.EnemyMusic?.snapshot?.(enemies[stage].kind,lastBpm)};syncEnemyMusic();
  playFilterAutomation(filterLastMix);
  let scheduled=0,shown=0,total=0,flashTimer;
@@ -758,7 +812,7 @@ async function playbackAttack(result,color,attackVoice=lastInstrument){
    attackPlayhead=Math.max(0,elapsed+timeline.offset);visualBeat=Math.floor(attackPlayhead/(60/lastBpm))%4;
    while(scheduled<timeline.events.length&&timeline.events[scheduled].at<=elapsed+.1){
     const event=timeline.events[scheduled++];
-    const handle=sound(event.type,Math.max(ctx.currentTime,origin+event.at),event.voice,event.voice===lastInstrument?1:.65,event.duration,event.pitch,event.midi,undefined,recordedSynth(event.voice,event.time));
+    const handle=sound(event.type,Math.max(ctx.currentTime,origin+event.at),event.voice,event.voice===lastInstrument?1:backingVolume(event.voice),event.duration,event.pitch,event.midi,undefined,recordedSynth(event.voice,event));
     globalThis.ExperienceUI?.playback(event,handle,Math.max(ctx.currentTime,origin+event.at));
    }
    while(shown<timeline.events.length&&timeline.events[shown].at<=elapsed){
@@ -772,6 +826,7 @@ async function playbackAttack(result,color,attackVoice=lastInstrument){
      if(damage>0){
       battleWaveform?.trigger('hit',{element,groove:activeReport?.groove,amount:Math.min(1,.35+damage/100)});
       globalThis.ExperienceUI?.hit(damage);
+      globalThis.StageFX?.hit({type:event.type,weak:!!activeReport?.weaknesses.length,damage,color});
      }
      $('damage').textContent=total;
      $('impact').style.color=color;$('impact').textContent=damage;
@@ -791,24 +846,43 @@ async function playbackAttack(result,color,attackVoice=lastInstrument){
    }
   }
   const timer=setInterval(tick,16);tick();
- }).finally(()=>{attackMusicWindow=null;enemyMusic?.stop();});
+ }).finally(()=>{attackMusicWindow=null;enemyMusic?.stop();globalThis.stopSavedAudio('attack');});
 }
 function completeBattle(){
  if(hp>0&&enemyHp>0)return false;
+ if(['cleared','over'].includes(state))return true;
  attackMusicWindow=null;
  enemyMusic?.stop();
  releaseAllInputs();pendingTrackInput=null;
  continuousRunning=false;continuousResume=false;recordingAdvance=null;
  resetGridHazards();shield=0;cycleBass=null;cycleLead=null;cycleEnsemble=null;
- state=hp<=0||stage===enemies.length-1?'over':'cleared';
+ state=hp<=0||(rogueRun?rogueRun.floor===rogueRun.total:stage===enemies.length-1)?'over':'cleared';
+ if(rogueRun){if(hp<=0)rogueRun.phase='over';else if(RogueRun.victory(rogueRun)){const before=hp;hp=Math.min(100,hp+18);rogueRun.lastSummary=`勝利回復：HP ＋${hp-before} / `+(rogueRun.lastSummary??'');update();}renderRogueRun();}
  $('status').textContent=hp<=0?'TRY ANOTHER RHYTHM':state==='cleared'?'ENEMY DEFEATED':'ALL ENCOUNTERS CLEAR';
  $('hint').textContent=hp<=0?'力尽きた。次はBassの置き方や長さも変えてみよう。':'撃破。あなたの演奏が道を開いた。';
- $('start').textContent=hp<=0?'再挑戦 ↗':state==='cleared'?'次の敵へ ↗':'もう一度遊ぶ ↗';$('start').disabled=false;syncQuantizeControl();renderBattlePlan();return true;
+ $('start').textContent=hp<=0?'再挑戦 ↗':state==='cleared'?(rogueRun?'機材と進路を選ぶ ↗':'次の敵へ ↗'):'もう一度遊ぶ ↗';$('start').disabled=false;syncQuantizeControl();renderBattlePlan();
+ if(hp>0)globalThis.VictoryUI?.show({enemy:enemies[stage].name,round:battleRound(),hp,kind:enemies[stage].kind,final:state==='over',rogue:!!rogueRun,context:ctx,output:masterOutput,muted});
+ return true;
+}
+function applyRogueEquipment(a){
+ if(!rogueRun||rogueRun.phase!=='battle')return a;
+ const effects=RogueRun.effects(rogueRun.gear,a,cycleBass,cycleLead,cycleEnsemble),beforeHp=hp,beforeShield=shield;
+ hp=Math.min(100,hp+effects.heal);shield=Math.min(playerShieldCapacity(),shield+effects.shield);
+ rogueRun.lastEffects=effects.triggers;
+ const descriptions=[];
+ if(effects.attack)descriptions.push('攻撃 ＋'+Math.round(effects.attack*100)+'%');
+ if(shield>beforeShield)descriptions.push('盾 ＋'+(shield-beforeShield));
+ if(hp>beforeHp)descriptions.push('HP ＋'+(hp-beforeHp));
+ const enhanced=RogueRun.apply(a,effects);
+ if(enhanced.gearPierce)descriptions.push('装甲貫通 ＋'+Math.round(enhanced.gearPierce*100)+'%');
+ const done=RogueRun.checkChallenge(rogueRun,a);
+ rogueRun.lastSummary=(effects.triggers.length?'機材発動：'+effects.triggers.map(t=>t.name).join('・')+' → '+(descriptions.join(' / ')||'HP・盾・貫通は上限'):'今回の演奏：機材の発動条件は未達')+(done?' / セッション課題達成！':'');
+ update();return enhanced;
 }
 function showRoleResult(title,factors,amount,label,a){
  renderEnsemble(null);activeReport=null;$('result').hidden=false;$('moveName').textContent=title;$('element').textContent=label;$('element').style.color='#8edcdd';
  $('damage').textContent=amount;$('damageLabel').textContent=label;$('hitInfo').textContent='';
- const report={factors:factors.slice(0,3).map(text=>({text})),hint:'3パートの演奏後、Drumsの攻撃と敵の反撃をまとめて再生。',breakdown:{},grooveText:''};
+ const report={factors:factors.slice(0,3).map(text=>({text})),hint:'3パートの演奏後、Drumsの攻撃と敵の反撃をまとめて再生。',breakdown:{},grooveText:'',timingGroove:Groove.analyzeRelations(tracks.get('drums')??[],hatNotes,lastBpm,lastDuration),partTiming:{bass:cycleBass?.timing}};
  renderReport(report);sequence(a);$('causeTracks').replaceChildren();$('breakdown').replaceChildren();
 }
 async function finish(continuationAt=null){
@@ -816,7 +890,7 @@ async function finish(continuationAt=null){
  globalThis.PitchUI?.clear();
  enemyMusic?.stop();
  releaseAllInputs(undefined,pendingTrackInput);if(Synth.voices.includes(instrumentForTurn(turn).id))notes=Synth.monoNotes(notes);state='attack';document.querySelector('.console').classList.remove('recording');
- $('timer').textContent='0.00';lastDuration=timing().duration;lastBpm=timing().bpm;
+ $('timer').textContent='0.00';lastDuration=timing().duration;lastBpm=timing().bpm;lastAudioGear=recordingAudioGear??globalThis.RogueAudio?.snapshot(gameMode==='roguelite'?rogueRun?.gear??[]:[])??[];
  lastAccompaniment=recordingAccompaniment??globalThis.EnemyMusic?.snapshot?.(enemies[stage].kind,lastBpm)??null;
  last=Quantize.render(notes,lastBpm,lastDuration);lastHat=Quantize.render(hatNotes,lastBpm,lastDuration);
  lastInstrument=instrumentForTurn(turn).id;if(synthRecording)synthTracks.set(lastInstrument,Synth.cleanSnapshot(synthRecording,lastInstrument));synthRecording=null;filterTracks.set(lastInstrument,filterAutomation.slice());filterLastMix=Array.from(filterTracks,([voice,events])=>({voice,events:events.map(e=>({...e}))}));$('filterRecordStatus').textContent=filterAutomation.length?`エフェクト操作 ${filterAutomation.length}点を記録`:'エフェクト操作なし';saveTrack(lastInstrument,notes);
@@ -825,63 +899,53 @@ async function finish(continuationAt=null){
  const zones=currentZones(),preview=Rhythm.analyze(last,lastDuration,lastBpm);
  if(lastInstrument==='bass'){
   feedbackCarryShield=shield;
-  cycleBass=PerformanceCombat.bass(notes,tracks.get('drums')??[],lastBpm,lastDuration,zones,enemyIntent());
-  cycleBass.rawShield=cycleBass.shield;const tone=Synth.style(synthTracks.get('bass'),tracks.get('bass')??[],lastDuration);cycleBass.shield=Math.round(cycleBass.shield*tone.shield);const before=shield;shield=Math.min(90,shield+cycleBass.shield);cycleBass.pitchShieldApplied=shield-Math.min(90,before+Math.round((cycleBass.rhythmShield??cycleBass.rawShield)*tone.shield));if(shield>before)battleWaveform?.trigger('shield');renderBattlePlan();
+  cycleBass=PerformanceCombat.bass(notes,tracks.get('drums')??[],lastBpm,lastDuration,zones,enemyIntent(),{references:{hat:hatNotes}});
+  cycleBass.rawShield=cycleBass.shield;const tone=Synth.style(synthTracks.get('bass'),tracks.get('bass')??[],lastDuration);cycleBass.shield=Math.round(cycleBass.shield*tone.shield);const before=shield;shield=Math.min(playerShieldCapacity(),shield+cycleBass.shield);cycleBass.pitchShieldApplied=shield-Math.min(playerShieldCapacity(),before+Math.round((cycleBass.rhythmShield??cycleBass.rawShield)*tone.shield));if(shield>before){battleWaveform?.trigger('shield');globalThis.StageFX?.shield(shield-before);}renderBattlePlan();
   const causes=[`Bassの配置と長さ → シールド +${shield-before}`];
-  if(cycleBass.locked)causes.push('KickとBassが重なった → シールド増加');
+  if(cycleBass.placement?.style==='behind')causes.push(`Kickより平均${Math.round(cycleBass.placement.delayMs)}ms後ろを保った → 後ノリの防壁`);
+  else if(cycleBass.locked)causes.push('KickとBassが重なった → シールド増加');
   if(cycleBass.prepared>.4)causes.push(`${cycleBass.strikeBeat}拍目をBassで支えた → 防御準備`);
   if(cycleBass.repetition>.3)causes.push('同じBassの反復 → シールド効率上昇');
   showRoleResult('低音の防壁',causes,shield,'SHIELD',preview);showToneResult(['bass']);globalThis.PitchUI?.result(cycleBass,null,null,null);globalThis.ExperienceUI?.shield(shield-before);rememberSequence('attack');
  }else if(lastInstrument==='drums'){
   globalThis.ElementMeterUI?.finalize(tracks.get('drums')??[],hatNotes,lastBpm,lastDuration);
   feedbackCarryShield=shield;
-  const form=preview.structure,development=form.tensionRelease>.3?'緊張から解放する展開':form.variation>.3?'モチーフを繰り返して変化':form.dialogue>.3?'KickとSnareの掛け合い':form.rest>.3?'休符を活かすフレーズ':'安定したビート';
+  const form=preview.structure,development=form.anchoredVariation>.45?(form.kickVariation>=form.snareVariation?'Snareを軸にKickを変化':'Kickを軸にSnareを変化'):form.tensionRelease>.3?'緊張から解放する展開':form.variation>.3?'モチーフを繰り返して変化':form.dialogue>.3?'KickとSnareの掛け合い':form.rest>.3?'休符を活かすフレーズ':'安定したビート';
   showRoleResult('攻撃パターンを構築',[`${preview.count}音のDrums → ${preview.count?preview.hits:0}段の攻撃を準備`,development+'。次はBassで防御準備。'],0,'ATTACK READY',preview);showToneResult([]);rememberSequence('attack');
  }else{
   cycleEnsemble=Ensemble.analyze(tracks,lastBpm,lastDuration);
-  cycleLead=Ensemble.support(PerformanceCombat.lead(notes,lastBpm,lastDuration,zones),cycleEnsemble);
+  cycleLead=Ensemble.support(PerformanceCombat.lead(notes,lastBpm,lastDuration,zones,{references:{hat:hatNotes,drums:tracks.get('drums')??[],bass:tracks.get('bass')??[]}}),cycleEnsemble);
   const toneShield=Math.round((cycleBass?.rawShield??0)*(Synth.style(synthTracks.get('lead'),tracks.get('lead')??[],lastDuration).shield-1)*.5);
   const bonus=toneShield+Math.round((cycleBass?.shield??0)*(cycleLead.shieldEfficiency+cycleEnsemble.bonus.shieldEfficiency))+cycleEnsemble.bonus.shield;
-  const beforeLeadShield=shield;shield=Math.max(0,Math.min(90,shield+bonus));if(shield>beforeLeadShield){battleWaveform?.trigger('shield');globalThis.ExperienceUI?.shield(shield-beforeLeadShield,'lead');}renderBattlePlan();
+  const beforeLeadShield=shield;shield=Math.max(0,Math.min(playerShieldCapacity(),shield+bonus));if(shield>beforeLeadShield){battleWaveform?.trigger('shield');globalThis.ExperienceUI?.shield(shield-beforeLeadShield,'lead');globalThis.StageFX?.shield(shield-beforeLeadShield);}renderBattlePlan();
   const drums=tracks.get('drums')??[],rendered=Quantize.render(drums,lastBpm,lastDuration);
   const groove=Groove.analyzeRelations(drums,hatNotes,lastBpm,lastDuration);
-  const a=Ensemble.attack(PerformanceCombat.enhance(Groove.enrich(Rhythm.analyze(rendered,lastDuration,lastBpm),groove),drums,lastBpm,zones,cycleLead),cycleEnsemble);
+  let a=Ensemble.attack(PerformanceCombat.enhance(Groove.enrich(Rhythm.analyze(rendered,lastDuration,lastBpm),groove),drums,lastBpm,zones,cycleLead),cycleEnsemble);
   const bassStyle=Synth.style(synthTracks.get('bass'),tracks.get('bass')??[],lastDuration),leadStyle=Synth.style(synthTracks.get('lead'),tracks.get('lead')??[],lastDuration);const tone={attack:1+((bassStyle.attack-1)+(leadStyle.attack-1))*.5,accuracy:0,weaken:0};
   a.power*=tone.attack;a.accuracy=Math.max(0,Math.min(.99,a.accuracy+tone.accuracy));a.timbreWeaken=tone.weaken;
   a.powerSteps=[...(a.powerSteps??[]),{label:'Bass / Lead音色と演奏の相性（各1/2）',value:a.power,multiplier:tone.attack}];
   if(globalThis.PitchCombat)Object.assign(a,PitchCombat.apply(a,cycleBass?.pitch,cycleLead?.pitch));
+  const gearStartHp=hp;a=applyRogueEquipment(a);
    const combatEnemy={...enemies[stage],intentId:enemyIntent().id};
    a.tactics=PerformanceCombat.tactics(a,cycleBass,cycleLead,enemyIntent());
-   const result=Rhythm.resolve(a,combatEnemy),report=CombatFeedback.explain(a,result,combatEnemy,'drums');activeReport=report;
+   const result=Rhythm.resolve(a,combatEnemy),report=CombatFeedback.explain(a,result,combatEnemy,'drums');report.timingGroove=groove;report.partTiming={bass:cycleBass?.timing,lead:cycleLead?.timing};activeReport=report;
   const [name,prefix,color]=elements[a.element];$('result').hidden=false;$('element').textContent=a.count?name+' / DRUMS':'静寂';$('element').style.color=color;
   $('moveName').textContent=a.count?prefix+(a.hits>=4?'連打':a.weight>.65?'重撃':'撃'):'静寂の防陣';$('damage').textContent='0';$('damageLabel').textContent='TOTAL DAMAGE';$('hitInfo').textContent=`${report.hitCount} HIT / ${a.count?a.hits:0} STRIKE`;
   // Retain weak-point priority, then show the strongest chosen performance bonuses.
   const extras=[];
+  if(a.gearEffects?.triggers.length)extras.push({id:'gear',source:'gear',tag:'機材',text:rogueRun.lastSummary,priority:2});
   if(a.tactics.value>.05)extras.push({id:'tactics',source:'rhythm',tag:'妨害',text:a.tactics.label+' '+Math.round(a.tactics.value*100)+'%',priority:2});
   if(notes.length)extras.push({id:'leadSupport',source:'lead-support',tag:'支援！',text:cycleLead.description,priority:3});
   report.factors=[...report.factors.filter(f=>f.priority===1),...report.factors.filter(f=>f.id==='rhythm-quality'),...extras,...report.factors.filter(f=>f.priority!==1&&f.id!=='rhythm-quality')].slice(0,3);
   report.hasSupport=notes.length>0;renderReport(report);showToneResult(['bass','lead']);renderEnsemble(cycleEnsemble,tracks,lastBpm);$('detailHint').textContent+=` / ${cycleLead.description} / Bassの盾 ${shield}（Lead追加 ${bonus>=0?'+':''}${bonus}、音色分 ${toneShield>=0?'+':''}${toneShield}）`;
-  if(lastInstrument==='drums'){
-    const pq=a.performanceQuality??{multiplier:1};
-    $('performanceSummary').textContent=`PERFORMANCE 再現性 ${Math.round(pq.multiplier*100)}%`;
-    if(groove&&groove.confidence>.15){
-      const g=groove;
-      const id=['pocket','laidBack','pushed','snarePushed','swing','drunk','tight'].sort((x,y)=>(g[y]??0)-(g[x]??0))[0];
-      const labels={pocket:'ポケット',laidBack:'レイドバック',pushed:'前ノリ',snarePushed:'前ノリスネア',swing:'スウィング',drunk:'再現する揺れ',tight:'タイト'};
-      if(g[id]>.15)$('grooveSummary').textContent=`GROOVE ${labels[id]}`;
-      else $('grooveSummary').textContent='';
-    } else {
-      $('grooveSummary').textContent='';
-    }
-  }
   // Show the actual attacking drum cells, while keeping all three recorded voices for replay.
   const leadLast=last;last=rendered;lastInstrument='drums';sequence(a);annotateSequence(a,report);last=leadLast;lastInstrument='lead';
   globalThis.PitchUI?.result(cycleBass,cycleLead,a,result);
-  globalThis.ExperienceUI?.begin({enemy:{...enemies[stage],intent:enemyIntent(),intentId:enemyIntent().id},bpm:lastBpm,duration:lastDuration,tracks:Array.from(tracks,([voice,notes])=>({voice,notes,synth:synthTracks.get(voice)})),hats:hatNotes,conditions:{hp,shield:feedbackCarryShield,enemyHp}},{analysis:a,result,shield});
+  globalThis.ExperienceUI?.begin({enemy:{...enemies[stage],intent:enemyIntent(),intentId:enemyIntent().id},bpm:lastBpm,duration:lastDuration,tracks:Array.from(tracks,([voice,notes])=>({voice,notes,synth:synthTracks.get(voice)})),hats:hatNotes,gear:rogueRun?.gear.map(g=>({...g}))??[],conditions:{hp:gearStartHp,shield:feedbackCarryShield,enemyHp}},{analysis:a,result,shield});
   if(globalThis.ExperienceUI)ExperienceUI.waveform=battleWaveform;
   rememberSequence('attack');$('replay').disabled=true;await playbackAttack(result,color,'drums');
   if(hp<=0||enemyHp<=0){globalThis.ExperienceUI?.complete(hp,enemyHp,false);if(completeBattle())return;}
-  await enemyCounter(a,report,result);globalThis.ExperienceUI?.complete(hp,enemyHp,true);if(completeBattle())return;
+  await enemyCounter(a,report,result);globalThis.ExperienceUI?.complete(hp,enemyHp,true);if(completeBattle())return;shield=0;
  }
  if(completeBattle())return;
  $('replay').disabled=!lastMix.length;turn++;advanceGridHazards();update();
@@ -898,54 +962,80 @@ $('replay').onclick=()=>{
  audio();if(replaying){stopReplay();return;}globalThis.stopHistoryPlayback?.();
  replaying=true;$('replay').textContent='■ 再生を停止';playFilterAutomation(filterLastMix);
  const timeline=soundTimeline(lastMix,null,[],lastDuration);
+ globalThis.startSavedAudio(lastAudioGear,lastBpm,ctx.currentTime-timeline.offset,'result');
  startSavedMusic(lastAccompaniment,ctx.currentTime-timeline.offset,ctx.currentTime-timeline.offset+lastDuration,'result');
  timeline.events.forEach(event=>replayTimers.push(setTimeout(()=>{
-  sound(event.type,undefined,event.voice,.8,event.duration,event.pitch,event.midi,undefined,recordedSynth(event.voice,event.time));
+  sound(event.type,undefined,event.voice,.8,event.duration,event.pitch,event.midi,undefined,recordedSynth(event.voice,event));
   if(event.voice===lastInstrument)flash(event.type);
  },event.at*1000)));
- replayTimers.push(setTimeout(stopReplay,timeline.duration*1000));
+ replayTimers.push(setTimeout(stopReplay,(timeline.duration+(globalThis.RogueAudio?.tailSeconds(lastAudioGear,lastBpm)??0))*1000));
 };
-function drawGridHazards(w,h){
+function drawGridHazards(w,h,startX=22){
  for(const hazard of gridHazards.active(turn)){
   if(hazard.type!=='poison')continue;
   for(const slot of hazard.slots){
-   const left=22+(w-24)*Math.max(0,slot-hazard.radiusSlots)/32,right=22+(w-24)*Math.min(32,slot+hazard.radiusSlots)/32;
+   const left=startX+(w-startX-2)*Math.max(0,slot-hazard.radiusSlots)/32,right=startX+(w-startX-2)*Math.min(32,slot+hazard.radiusSlots)/32;
    paint.fillStyle='#ae64d947';paint.fillRect(left,0,right-left,h);
-   paint.strokeStyle='#d394ef';paint.beginPath();paint.moveTo(22+(w-24)*slot/32,0);paint.lineTo(22+(w-24)*slot/32,h);paint.stroke();
+   paint.strokeStyle='#d394ef';paint.beginPath();paint.moveTo(startX+(w-startX-2)*slot/32,0);paint.lineTo(startX+(w-startX-2)*slot/32,h);paint.stroke();
   }
  }
 }
 const canvas=$('scope'),paint=canvas.getContext('2d');
+const timelineDesktop=window.matchMedia('(min-width:760px)');
+function performanceTimelineView(){
+ const live=['countin','recording'].includes(state);
+ let duration=attackPlayhead!==null||replaying?lastDuration:timing().duration,mix=attackPlayhead!==null||replaying?lastMix:null;
+ if(typeof historyPlaying!=='undefined'&&historyPlaying){const entry=sequenceStore.list().find(e=>e.id===historyPlaying);if(entry){duration=entry.duration;mix=entry.tracks;}}
+ return {duration,lanes:PerformanceTimeline.model({tracks,hats:hatNotes,notes,voice:instrumentForTurn(turn).id,phase,live:live&&!mix,mix,render:ns=>Quantize.render(ns,timing().bpm,duration)})};
+}
+function syncTimelineLayout(){
+ const stacked=timelineDesktop.matches&&!!globalThis.PerformanceTimeline;
+ canvas.parentElement.classList.toggle('five-lanes',stacked);
+ canvas.setAttribute('aria-label',stacked?'HAT・KICK・SNARE・BASS・LEADの5レーン。丸は現在の入力、四角は録音済み。横軸は2小節、音の高さと横棒は音程と長押し。':'入力したKickとSnareのタイムライン');
+}
+ timelineDesktop.addEventListener('change',syncTimelineLayout);syncTimelineLayout();
 function draw(){
  globalThis.ElementMeterUI?.observe();
+ const bassHolds=[...heldInputs.values()].filter(v=>v.voice==='bass');
+ globalThis.StageFX?.prepare(state==='recording'&&bassHolds.length?Math.max(...bassHolds.map(v=>ctx.currentTime-v.at))/(beatSeconds()*2):0);
+ globalThis.StageFX?.intent(enemyIntent().id,$('enemy').classList.contains('enemy-charge'));
+ const artBeat=attackPlayhead!==null?attackPlayhead/(60/lastBpm):ctx&&recordAudioAt!==null&&['countin','recording'].includes(state)?(ctx.currentTime-recordAudioAt)/(60/timing().bpm):null;
+ if(!globalThis.StageFX?.isFrozen())globalThis.EnemyArt?.update($('enemy'),{kind:enemies[stage].kind,time:performance.now()/1000,bpm:timing().bpm,beat:artBeat,phase:state,expressive:globalThis.ExperienceUI?.enabled!==false,intent:enemyIntent().id,armor:enemies[stage].guard??0,charging:$('enemy').classList.contains('enemy-charge'),reduced:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false});
  const box=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
  if(canvas.width!==Math.round(box.width*ratio)||canvas.height!==Math.round(box.height*ratio)){canvas.width=Math.round(box.width*ratio);canvas.height=Math.round(box.height*ratio);}
  paint.setTransform(ratio,0,0,ratio,0,0);const w=box.width,h=box.height;
- const duration=attackPlayhead!==null?lastDuration:timing().duration;
+ const stacked=timelineDesktop.matches&&!!globalThis.PerformanceTimeline,view=stacked?performanceTimelineView():null;
+ const duration=view?.duration??(attackPlayhead!==null?lastDuration:timing().duration),startX=stacked?PerformanceTimeline.left:22;
  paint.clearRect(0,0,w,h);
  if(['ready','countin','recording'].includes(state)){
-  drawGridHazards(w,h);
+  drawGridHazards(w,h,startX);
  }
  // Neutral line weights separate sixteenths, beats and bars from colored effects.
  for(let i=0;i<=32;i++){
-  const x=22+(w-24)*i/32,bar=i%16===0,beat=i%4===0;
-  paint.lineWidth=bar?3:beat?2:1;
-  paint.strokeStyle=bar?'#d0d2cb':beat?'#90958b':'#363c32';
+  const x=startX+(w-startX-2)*i/32,bar=i%16===0,beat=i%4===0;
+  paint.lineWidth=bar?1.5:1;
+  paint.strokeStyle=bar?'#d4f77d66':beat?'#ffffff2e':'#ffffff0d';
   paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();
  }
  paint.lineWidth=1;
  if(instrumentForTurn(turn).id==='bass'&&enemyIntent().power&&['ready','countin','recording'].includes(state)){
-  const x=22+(w-24)*(PerformanceCombat.attackBeat(enemyIntent())-1)/8;
+  const x=startX+(w-startX-2)*(PerformanceCombat.attackBeat(enemyIntent())-1)/8;
   paint.strokeStyle='#8edcdd';paint.setLineDash([4,3]);paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();paint.setLineDash([]);
   paint.fillStyle='#8edcdd';paint.font='10px sans-serif';paint.fillText('防御',Math.min(w-24,x+3),11);
  }
+ if(stacked){
+  PerformanceTimeline.draw(paint,w,h,{...view,held:[...heldInputs.values()],now:ctx?.currentTime??0,recordAt:recordAudioAt??0,midi:(n,voice)=>PitchCombat.midi(n,voice),selected:globalThis.PitchUI?.selection});
+  globalThis.StageFX?.drawLinks(paint,w,h,duration,view.lanes);
+ }else{
  const displayNotes=['countin','recording'].includes(state)?(phase==='hat'?hatNotes:[...phaseHatPlayback,...notes]):attackPlayhead!==null?(lastMix??[]).flatMap(track=>track.notes):[...lastHat,...last];
  for(const n of displayNotes){const x=22+(w-24)*n.t/duration;paint.fillStyle=n.type==='hat'?'#e5cb82':n.type==='kick'?'#d4f77d':'#efa568';const held=[...heldInputs.values()].find(v=>v.note===n);const gate=n.duration??(held?Math.min(ctx.currentTime,recordAudioAt+duration)-held.at:0);if(gate>0){paint.fillRect(x,h*(n.type==='hat'?.15:n.type==='kick'?.48:.8)-2,Math.min(w-x,(w-24)*gate/duration),4);}paint.beginPath();paint.arc(x,h*(n.type==='hat'?.15:n.type==='kick'?.48:.8),3,0,Math.PI*2);paint.fill();}
- globalThis.PitchUI?.draw(paint,w,h);
+ }
+ globalThis.PitchUI?.draw(paint,w,h,{stacked});
  if(state==='recording'||attackPlayhead!==null){
   const elapsed=attackPlayhead!==null?Math.min(duration,attackPlayhead):Math.max(0,Math.min(duration,ctx.currentTime-recordAudioAt));
-  $('timer').textContent=Math.max(0,duration-elapsed).toFixed(2);paint.strokeStyle='#eff1e9';const x=22+(w-24)*elapsed/duration;paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();
+  $('timer').textContent=Math.max(0,duration-elapsed).toFixed(2);const x=startX+(w-startX-2)*elapsed/duration;const glow=paint.createLinearGradient(x-18,0,x,0);glow.addColorStop(0,'#d4f77d00');glow.addColorStop(1,'#d4f77d2e');paint.fillStyle=glow;paint.fillRect(Math.max(startX,x-18),0,Math.min(18,x-startX),h);paint.strokeStyle='#f4ffd8';paint.lineWidth=1.5;paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();paint.lineWidth=1;
  }
+ if(stacked&&savedMusicWindow&&ctx){const elapsed=Math.max(0,Math.min(duration,ctx.currentTime-savedMusicWindow.start)),x=startX+(w-startX-2)*elapsed/duration;paint.strokeStyle='#fff';paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();}
  document.querySelectorAll('#beatLights i').forEach((light,i)=>light.classList.toggle('on',i===visualBeat));
  requestAnimationFrame(draw);
 }
