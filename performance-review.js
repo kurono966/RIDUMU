@@ -29,8 +29,9 @@
   const toneShield=Math.round(bassRaw*(leadStyle.shield-1)*.5),bonus=toneShield+Math.round(bassShield*(lead.shieldEfficiency+ensemble.bonus.shieldEfficiency))+ensemble.bonus.shield;
   let shield=Math.max(0,Math.min(shieldCap,afterBass+bonus));
   const groove=G.analyzeRelations(drums,hats,bpm,duration);
-  let a=R.analyze(Q.render(drums,bpm,duration),duration,bpm);if(omit==='rhythm')a={...a,performanceQuality:{...a.performanceQuality,multiplier:1}};
+  let a=R.analyze(Q.render(drums,bpm,duration),duration,bpm);
   a=omit==='groove'?a:G.enrich(a,groove);
+  if(omit==='rhythm')a={...a,performanceQuality:{...a.performanceQuality,multiplier:1}};
   a=E.attack(C.enhance(a,drums,bpm,[],lead),ensemble);
   a.power*=tone.attack;a.accuracy=Math.max(0,Math.min(.99,a.accuracy+tone.accuracy));a.timbreWeaken=tone.weaken;
   a=P.apply(a,bass.pitch,lead.pitch);

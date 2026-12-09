@@ -52,7 +52,7 @@ function analyzeRelations(input,hats,bpm=120,duration=8*60/bpm){
  // sixteenths against its interpolated phase; midpoint ties must not invent feel.
  const eighthClock=values=>{
   const indices=values.map(t=>Math.round(t/(beat/2)));
-  return values.length>=6&&new Set(indices).size===values.length&&values.every((t,i)=>Math.abs(t-indices[i]*beat/2)<=beat*.26+1e-8);
+  return values.length>=6&&new Set(indices).size===values.length&&values.every((t,i)=>{const d=t-indices[i]*beat/2;return Math.abs(d)<=beat*.26+1e-8&&(indices[i]%2||Math.abs(d)<=beat*.14+1e-8);});
  };
  const drumTimes=input.map(raw).filter(Number.isFinite),eighthDrums=eighthClock(drumTimes);
  const eighthHat=eighthClock(hatTimes);
@@ -115,7 +115,21 @@ function enrich(analysis,groove){
  a.groovePower=Math.max((6*groove.laidBack+1.5*(groove.laidBackProfile?.coordination??0)*groove.confidence)*(1-groove.swing),4*groove.pocket,3*groove.pushed,3*(groove.snarePushed??0));
  a.power+=18*(a.weight-oldWeight)+a.groovePower;
  a.hits=Math.min(8,Math.max(1,a.hits+Math.round(groove.pushed)));
- a.accuracy=Math.min(.98,Math.max(.5,a.accuracy+Math.max(.12*groove.tight,.08*groove.pocket,.08*intentional)));
+ const p=precision(groove),q=a.performanceQuality;
+ if(p.score!=null){
+  const pNorm=clamp(p.score/100);
+  const recognized=!['unstable','other','none'].includes(p.id);
+  const effective=recognized&&pNorm>.8&&(!q||q.score>=.25)?pNorm:Math.min(pNorm,q?.score??pNorm);
+  const conf=Math.max(q?.confidence??0,groove.confidence);
+  const skill=.9*Math.pow(clamp((effective-.55)/.45),1.6);
+  const mult=Math.max(.1,Math.min(2.2,1+conf*(.12+.78*Math.pow(effective,1.5)+skill-1)));
+  a.performanceQuality={...q,multiplier:mult,precisionScore:p.score};
+  a.accuracy=Math.min(.98,Math.max(.15,.18+.80*Math.pow(effective,.85)+.04*Math.max(groove.tight,groove.pocket,intentional)));
+ }else{
+  const unstablePenalty=groove.unstable>.35?clamp(1-(groove.unstable-.35)/.45*.75):1;
+  if(q&&unstablePenalty<1)a.performanceQuality={...q,multiplier:Math.max(.1,q.multiplier*unstablePenalty)};
+  a.accuracy=Math.min(.98,Math.max(.15,a.accuracy+Math.max(.12*groove.tight,.08*groove.pocket,.08*intentional)-.45*groove.unstable));
+ }
  a.instability=Math.min(.55,Math.max(0,(a.instability??0)*(1-.7*intentional)+.2*groove.unstable));
  a.scores.lightning+=.7*groove.drunk;a.scores.wind+=.35*groove.swing;
  a.element=Object.keys(a.scores).reduce((x,y)=>a.scores[x]>=a.scores[y]?x:y);

@@ -44,8 +44,9 @@
   }
   const relative=relations.length?mean(relations.map(r=>r.score)):null;
   const score=own&&relative!==null?.35*own.score+.65*relative:own?.score??relative;
-  const confidence=score==null?0:clamp((source.length-4)/4);
-  const multiplier=enabled&&score!=null?1+confidence*(.4*score-.2):1;
+  const confidence=score==null?0:clamp((source.length-2)/2);
+  const target=.08+.67*Math.pow(score??0,1.5)+.75*Math.pow(clamp(((score??0)-.55)/.45),1.6);
+  const multiplier=enabled&&score!=null?1+confidence*(target-1):1;
   return {score:score==null?null:100*score,own:own?{...own,score:100*own.score}:null,relations:relations.map(r=>({...r,score:100*r.score})),confidence,multiplier};
  }
  function scalePitch(pitch,multiplier,skip=[]){
@@ -84,9 +85,9 @@
   },0);
   const quality=timing(notes,{drums:kicks,...context.references},bpm,duration,context.enabled!==false);
   const linked=placement.style==='behind'?Math.max(locked/Math.max(1,slots.size),placement.score):locked/Math.max(1,slots.size);
-  const shield=Math.round((4+8*Math.min(1,strong/4)+16*sustain+8*linked+6*repetition+20*anchor)*quality.multiplier);
+  const shield=Math.round((5+10*Math.min(1,strong/4)+20*sustain+10*linked+8*repetition+25*anchor)*quality.multiplier);
   const pitch=scalePitch(root.PitchCombat?.analyze(notes,'bass',bpm,duration),quality.multiplier,['shield']),pitchShield=Math.round(shield*(pitch?.effects.shield??0));
-  return {shield:Math.min(72,shield+pitchShield),rhythmShield:shield,pitchShield,pitch,timing:{...quality,placement},placement,strong,sustain,repetition,locked,zone,prepared:anchor,strikeBeat:attackBeat(intent)};
+  return {shield:Math.min(90,shield+pitchShield),rhythmShield:shield,pitchShield,pitch,timing:{...quality,placement},placement,strong,sustain,repetition,locked,zone,prepared:anchor,strikeBeat:attackBeat(intent)};
  }
  function lead(notes,bpm,duration,zones,context={}){
   notes=phrase(notes,bpm,duration);

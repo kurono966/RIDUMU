@@ -1,0 +1,212 @@
+/* Visual polish layer. Loaded last; changes surface, depth and typography only.
+   Layout, sizes and engine-owned states stay with the earlier stylesheets. */
+:root{
+ --polish-bg:#0b0d0a;
+ --polish-panel-top:#1c2119;
+ --polish-panel-bottom:#141712;
+ --polish-edge:#2c3427;
+ --polish-edge-strong:#3d4834;
+ --polish-highlight:#ffffff0a;
+ --polish-shadow:0 1px 0 #ffffff08 inset,0 14px 34px -18px #000c,0 2px 6px -2px #0008;
+ --polish-lime-glow:#d4f77d55;
+ --polish-ease:cubic-bezier(.2,.7,.2,1);
+}
+
+/* ---------- Base ---------- */
+body.game-ui{
+ font-family:"Inter","Segoe UI Variable Text","Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+ -webkit-font-smoothing:antialiased;
+ text-rendering:optimizeLegibility;
+ font-feature-settings:"palt" 1;
+ background:
+  radial-gradient(1200px 520px at 50% -180px,#2a3520 0,transparent 70%),
+  radial-gradient(900px 600px at 100% 120%,#1a2116 0,transparent 70%),
+  var(--polish-bg);
+}
+body.game-ui::before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+ background-image:radial-gradient(#ffffff0d 1px,transparent 1px);
+ background-size:22px 22px;
+ mask-image:radial-gradient(ellipse at 50% 30%,#000 0,transparent 75%);
+}
+body.game-ui #game{position:relative;z-index:1}
+#game :is(#enemyHp,#playerHp,#shieldValue,#timer,#bpmValue,#turn,.damage b,#victoryRound,#victoryHp,#victoryDamage){font-variant-numeric:tabular-nums}
+::selection{background:#d4f77d;color:#1b2210}
+
+/* ---------- Header ---------- */
+#game>header{border-bottom:1px solid #ffffff0d}
+#game>header .brand,.title-panel h1{font-family:Arial,"Helvetica Neue",Helvetica,sans-serif}
+#game>header .brand{letter-spacing:-.06em;background:linear-gradient(180deg,#fbfdf5 30%,#c9cfbd);-webkit-background-clip:text;background-clip:text;color:transparent}
+#game>header .brand>span:not(.dot){background:linear-gradient(180deg,#e6ffa0,#b9e05a);-webkit-background-clip:text;background-clip:text;color:transparent}
+#game>header .brand .dot{color:var(--orange);-webkit-text-fill-color:var(--orange);text-shadow:0 0 14px #efa56888}
+#game .mode-badge{padding:3px 8px;border:1px solid #d4f77d40;border-radius:999px;background:#d4f77d10;font-weight:600;letter-spacing:.12em}
+
+/* ---------- Panels ---------- */
+#game>.arena,#game>.console,#game>.result,#game #rogueRack{
+ background:linear-gradient(180deg,var(--polish-panel-top),var(--polish-panel-bottom));
+ border:1px solid var(--polish-edge);
+ border-radius:14px;
+ box-shadow:var(--polish-shadow);
+}
+#game>.arena{
+ background:
+  radial-gradient(ellipse 45% 75% at 50% 58%,#2f3a24 0,transparent 70%),
+  linear-gradient(180deg,#1b2018,#121510);
+}
+#game>.arena .battlefield::before{
+ content:"";position:absolute;left:50%;bottom:8%;width:min(70%,320px);aspect-ratio:5/1;translate:-50% 0;pointer-events:none;
+ background:radial-gradient(ellipse,#d4f77d1c 0,transparent 70%);
+ border-radius:50%;
+}
+#game .orbit{border-color:#d4f77d1a}
+#game .player-strip{border-top-color:#ffffff0d}
+
+/* ---------- Enemy HUD ---------- */
+#game .enemy-info .eyebrow,#game .eyebrow{letter-spacing:.18em;font-weight:600}
+#game .enemy-info h2{letter-spacing:.02em;font-weight:800;text-shadow:0 2px 18px #0008}
+#game .enemy-bpm{padding:2px 7px;border-radius:999px;background:#d4f77d14;border:1px solid #d4f77d33;font-weight:600;font-variant-numeric:tabular-nums}
+#game .enemy-health>div:first-child span{letter-spacing:.12em;font-weight:600}
+#game .bar{height:7px;border-radius:999px;background:#0b0d09;box-shadow:inset 0 1px 2px #000a,0 1px 0 #ffffff0a}
+#game .bar i{border-radius:inherit;background:linear-gradient(90deg,#9fd24a,#d4f77d 70%,#f0ffc4);box-shadow:0 0 12px var(--polish-lime-glow);transition:width .45s var(--polish-ease)}
+#game #enemyBar{background:linear-gradient(90deg,#d8693f,#efa568 65%,#ffd6ab);box-shadow:0 0 12px #efa56855}
+#game .player-dot{box-shadow:0 0 8px var(--lime)}
+#game #enemyState{
+ background:linear-gradient(180deg,#1a231d,#131a15);
+ border-color:#33443a;border-radius:12px;
+ box-shadow:0 1px 0 #ffffff08 inset,0 10px 24px -16px #000;
+}
+
+/* ---------- Performance console ---------- */
+#game #partTitle{font-weight:800;letter-spacing:.02em}
+#game #nextAction{color:#c9d3bd}
+#game #partSteps{gap:4px;padding:3px;margin:0;border-radius:10px;background:#0e110c;box-shadow:inset 0 1px 3px #000c,0 1px 0 #ffffff08}
+#game #partSteps li{
+ border-radius:7px;background:transparent;color:#7f8a73;
+ font-weight:600;letter-spacing:.14em;font-size:11px;
+ transition:background .25s var(--polish-ease),color .25s,box-shadow .25s;
+}
+#game #partSteps li[aria-current]{
+ background:linear-gradient(180deg,#e3ff9c,#c3ea5f);color:#1a2210;
+ box-shadow:0 0 0 1px #e8ffb040 inset,0 4px 14px -4px var(--polish-lime-glow);
+}
+#game .beat-lights i{background:#2b3123;box-shadow:inset 0 1px 1px #0008;transition:background .06s,box-shadow .12s}
+#game .beat-lights i.on{background:#f1dc94;box-shadow:0 0 10px #e5cb82,0 0 2px #fff8}
+#game .live-dot{transition:background .2s,box-shadow .2s}
+#game .console-top{letter-spacing:.08em}
+#game .console-top #status{font-weight:700}
+
+#game .timeline{
+ border-radius:10px;
+ background:linear-gradient(180deg,#121810,#0d110b);
+ box-shadow:inset 0 1px 4px #000c,inset 0 0 0 1px #ffffff08;
+}
+
+/* Pads: share the row, with a tactile surface. */
+#game .console>.performance-input-slot>.pads{gap:12px}
+#game .console>.performance-input-slot>.pads>.pad{flex:1 1 0;min-width:0}
+#game .pad,#game .melody-pad,#game #hat.pad{
+ position:relative;overflow:hidden;
+ border-radius:11px;
+ box-shadow:0 1px 0 #ffffff14 inset,0 -2px 0 #0005 inset,0 6px 14px -8px #000;
+ transition:transform .07s ease-out,box-shadow .12s,background .12s,filter .12s;
+}
+#game .pad::after,#game .melody-pad::after{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(180deg,#ffffff0d,transparent 45%);
+}
+#game .pad.kick{background:linear-gradient(180deg,#2a3420,#1f2719);border-color:#56693c}
+#game .pad.snare{background:linear-gradient(180deg,#36291e,#281f17);border-color:#77583d}
+#game .pad .key{border-radius:7px;font-weight:700;background:#0004;box-shadow:inset 0 1px 0 #ffffff14}
+#game .pad b{letter-spacing:.14em;font-weight:800}
+#game .pad:hover,#game .melody-pad:hover{filter:brightness(1.12)}
+#game .pad.active,#game .melody-pad.held{
+ transform:translateY(1px) scale(.99);
+ box-shadow:0 0 0 1px currentColor inset,0 0 22px -4px currentColor,0 2px 4px -2px #000;
+}
+#game .pad.kick.active{background:linear-gradient(180deg,#5c7a32,#45602a)}
+#game .pad.snare.active{background:linear-gradient(180deg,#90603a,#704a2c)}
+#game .melody-pad{background:linear-gradient(180deg,#273021,#1d2419);border-color:#56663f}
+
+/* Buttons */
+#game .primary,#game #start{
+ border-radius:10px;letter-spacing:.12em;font-weight:800;
+ background:linear-gradient(180deg,#e6ffa6,#c4ec5d);color:#1a2210;
+ box-shadow:0 1px 0 #ffffff80 inset,0 -2px 0 #0000001f inset,0 8px 22px -10px #c4ec5d;
+ transition:transform .08s,box-shadow .2s,filter .2s;
+}
+#game #start:hover:not(:disabled){box-shadow:0 1px 0 #ffffff80 inset,0 -2px 0 #0000001f inset,0 10px 30px -8px #c4ec5d}
+#game #start:active:not(:disabled){transform:translateY(1px)}
+#game .utility-button,#game .small,#game>header button{
+ border-radius:9px;
+ background:linear-gradient(180deg,#232a1e,#1b2017);
+ border:1px solid #3a4530;color:#dfe7d4;
+ box-shadow:0 1px 0 #ffffff0d inset;
+ transition:border-color .15s,background .15s;
+}
+#game .utility-button:hover,#game .small:hover,#game>header button:hover{border-color:#6c8250;filter:none;background:linear-gradient(180deg,#2a3323,#20271b)}
+#game button:focus-visible{outline:2px solid #e6ffa6;outline-offset:3px}
+
+/* Result */
+#game #result h2{letter-spacing:.02em;font-weight:800}
+#game #result .damage b{font-weight:800;background:linear-gradient(180deg,#fff,#d4f77d);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ---------- Title screen ---------- */
+.title-screen{
+ background:
+  radial-gradient(900px 500px at 50% 10%,#3a4a28 0,transparent 65%),
+  radial-gradient(700px 500px at 85% 100%,#3a2a1a55 0,transparent 70%),
+  #0b0d0a;
+}
+.title-screen::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);
+ background-size:48px 48px;
+ mask-image:radial-gradient(ellipse at 50% 40%,#000 0,transparent 70%);
+}
+.title-panel{position:relative;animation:polish-rise .7s var(--polish-ease) both}
+.title-kicker{font-weight:700}
+.title-panel h1{
+ font-weight:900;
+ background:linear-gradient(180deg,#ffffff 25%,#bfc8b0);-webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 10px 30px #000a);
+}
+.title-panel h1 .dot{-webkit-text-fill-color:var(--orange);color:var(--orange);text-shadow:0 0 30px #efa56899}
+.title-choices button{
+ position:relative;overflow:hidden;
+ background:linear-gradient(180deg,#232c1e,#1a2017);
+ border-color:#3c4a33;border-radius:16px;padding:22px 24px;
+ box-shadow:0 1px 0 #ffffff0d inset,0 18px 40px -24px #000;
+ transition:transform .2s var(--polish-ease),border-color .2s,box-shadow .2s;
+}
+.title-choices button::after{content:"→";position:absolute;right:24px;top:50%;translate:0 -50%;font-size:20px;color:#d4f77d;opacity:0;transition:opacity .2s,translate .2s var(--polish-ease)}
+.title-choices button:hover,.title-choices button:focus-visible{
+ transform:translateY(-2px);border-color:#a7cc5c;background:linear-gradient(180deg,#2b3622,#1f271a);
+ box-shadow:0 1px 0 #ffffff14 inset,0 24px 44px -22px #000,0 0 0 1px #d4f77d33,0 0 40px -18px #d4f77d;
+}
+.title-choices button:hover::after,.title-choices button:focus-visible::after{opacity:1;translate:4px -50%}
+.title-choices button:nth-child(1){animation:polish-rise .6s .12s var(--polish-ease) both}
+.title-choices button:nth-child(2){animation:polish-rise .6s .2s var(--polish-ease) both}
+@keyframes polish-rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+
+/* ---------- Dialogs ---------- */
+dialog.rogue-rewards,dialog.workspace-dialog{
+ border-color:#3e4c35;border-radius:18px;
+ background:linear-gradient(180deg,#1f261b,#161b14);
+ box-shadow:0 1px 0 #ffffff0d inset,0 40px 80px -30px #000;
+}
+dialog::backdrop{backdrop-filter:blur(3px)}
+.reward-choices button{border-radius:12px;background:linear-gradient(180deg,#2a3626,#20291d);transition:border-color .15s,transform .15s var(--polish-ease)}
+.reward-choices button:hover,.reward-choices button:focus-visible{border-color:#a7cc5c;transform:translateY(-1px)}
+
+@media(max-width:759px){
+ #game #partSteps li{letter-spacing:.04em;font-size:10px;white-space:nowrap}
+ #game .enemy-health{min-width:128px}
+ #game .enemy-health>div:first-child{gap:6px}
+ #game .enemy-health>div:first-child :is(span,b){letter-spacing:.04em;white-space:nowrap}
+ #game .pad b{letter-spacing:.08em}
+}
+
+@media(prefers-reduced-motion:reduce){
+ .title-panel,.title-choices button{animation:none}
+ #game .pad.active,#game .melody-pad.held{transform:none}
+}

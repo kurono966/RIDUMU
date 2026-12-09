@@ -35,3 +35,16 @@ test('review applies timing to real defense and attack and can explain its benef
  assert.ok(actual.bass.timing.multiplier>1);assert.ok(actual.lead.timing.multiplier>1);
  assert.ok(Review.factors(p).all.some(f=>f.id==='timing'));
 });
+test('accuracy percentage strongly separates skillful Bass/Lead from deliberately inaccurate playing',()=>{
+ const ref=notes(120);
+ const clean4=[0,8,16,24].map(q=>({type:'kick',inputT:q*.125,t:q*.125,duration:.5,midi:36}));
+ const sloppy4=[0,8,16,24].map((q,i)=>({type:'kick',inputT:q*.125+[.07,-.06,.08,-.07][i],t:q*.125+[.07,-.06,.08,-.07][i],duration:.5,midi:36}));
+ const goodBass=C.bass(clean4,ref,120,4,[],{},{references:{hat:ref}});
+ const badBass=C.bass(sloppy4,ref,120,4,[],{},{references:{hat:ref}});
+ assert.ok(goodBass.timing.score>99.9);assert.equal(badBass.timing.score,0);
+ assert.ok(goodBass.timing.multiplier>=1.4);assert.ok(badBass.timing.multiplier<=.12);
+ assert.ok(goodBass.shield>=badBass.shield*8);assert.ok(badBass.shield<=5);
+ const goodLead=C.lead(clean4,120,4,[],{references:{hat:ref,drums:ref}});
+ const badLead=C.lead(sloppy4,120,4,[],{references:{hat:ref,drums:ref}});
+ assert.ok(goodLead.shieldEfficiency>=badLead.shieldEfficiency*10);
+});

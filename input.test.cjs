@@ -616,7 +616,7 @@ test('all note modes resolve the real three-part battle pipeline with pitch and 
   await g.run('finish()');
   g.run("notes=[0,8,16,28].map((q,i)=>({type:i%2?'snare':'kick',t:q*.125,rawT:q*.125,duration:.4,midi:i%2?43:36}))");await g.run('finish()');
   g.run("notes=[2,10,18,26].map((q,i)=>({type:i%2?'snare':'kick',t:q*.125,rawT:q*.125,duration:.3,midi:i%2?63:60}))");await g.run('finish()');
-  assert.equal(g.run('turn'),4);assert.equal(g.run('modeResults.length'),1);assert.ok(g.run('modeResults[0].total')>0);assert.ok(g.run('shield')>0);assert.ok(g.run('modeResults[0].calculation.guard.guardBreak')>0);assert.equal(g.run('tracks.size'),3);
+  assert.equal(g.run('turn'),4);assert.equal(g.run('modeResults.length'),1);assert.ok(g.run('modeResults[0].total')>0);assert.ok(g.run('cycleBass.shield')>0);assert.equal(g.run('shield'),0);assert.ok(g.run('modeResults[0].calculation.guard.guardBreak')>0);assert.equal(g.run('tracks.size'),3);
  }
 });
 test('actual enemy actions apply rhythm interference to armor, healing and attack growth',async()=>{
@@ -642,8 +642,8 @@ test('raw Drums and Hat remain the source of groove classification after all thr
 
 
 test('final battle resolution applies ensemble attack and shield bonuses once',async()=>{
- const g=game();g.run("turn=3;shield=20;cycleBass={shield:20};notes=[0,1,2].map(t=>({type:'kick',t,rawT:t,midi:60,duration:.2}));tracks.set('drums',[0,1,2].map(t=>({type:'kick',t,rawT:t})));tracks.set('bass',[0,1,2].map(t=>({type:'kick',t,rawT:t,midi:36,duration:.2})));renderReport=()=>{};sequence=()=>{};annotateSequence=()=>{};let resolved;playbackAttack=async result=>{resolved=result};enemyCounter=async()=>{};");
- await g.run('finish()');assert.ok(g.run('cycleEnsemble.scores.grooveLock')>.9);assert.ok(g.run('cycleEnsemble.bonus.shield')>0);assert.equal(g.run('shield'),g.run('20+Math.round(20*(cycleLead.shieldEfficiency+cycleEnsemble.bonus.shieldEfficiency))+cycleEnsemble.bonus.shield'));assert.ok(g.run('resolved.total')>=0);
+ const g=game();g.run("turn=3;shield=20;cycleBass={shield:20};notes=[0,1,2].map(t=>({type:'kick',t,rawT:t,midi:60,duration:.2}));tracks.set('drums',[0,1,2].map(t=>({type:'kick',t,rawT:t})));tracks.set('bass',[0,1,2].map(t=>({type:'kick',t,rawT:t,midi:36,duration:.2})));renderReport=()=>{};sequence=()=>{};annotateSequence=()=>{};let resolved,preCounter;playbackAttack=async result=>{resolved=result};enemyCounter=async()=>{preCounter=shield};");
+ await g.run('finish()');assert.ok(g.run('cycleEnsemble.scores.grooveLock')>.9);assert.ok(g.run('cycleEnsemble.bonus.shield')>0);assert.equal(g.run('preCounter'),g.run('20+Math.round(20*(cycleLead.shieldEfficiency+cycleEnsemble.bonus.shieldEfficiency))+cycleEnsemble.bonus.shield'));assert.equal(g.run('shield'),0);assert.ok(g.run('resolved.total')>=0);
 });
 
 test('articulation style applies once after groove/ensemble without replacing the drum element',async()=>{

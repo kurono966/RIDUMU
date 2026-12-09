@@ -1,12 +1,12 @@
 const $=id=>document.getElementById(id);
 const enemies=[
  {name:'苔岩の番人',kind:'stone',bpm:82,hp:260,guard:.20,description:'地に根を張る、分厚い岩のからだ。',attack:88,gridSkill:{type:'poison',cells:3,turns:4,power:3}},
- {name:'宙を舞う翼獣',kind:'fly',bpm:150,hp:480,description:'風の流れに乗り、軽やかに身をかわす。',attack:96,intentOrder:['pierce','guard','buff','heavy','guard','special']},
+ {name:'宙を舞う翼獣',kind:'fly',bpm:150,hp:640,description:'風の流れに乗り、軽やかに身をかわす。',attack:96,intentOrder:['pierce','guard','buff','heavy','guard','special']},
  {name:'忘却の自律機',kind:'machine',bpm:120,hp:420,guard:.25,description:'古びた装甲の奥で、回路が明滅する。',attack:104,intentOrder:['buff','pierce','guard','heavy','guard','special']},
  {name:'棘冠の喰らい花',kind:'plant',bpm:100,hp:280,description:'開いた花冠の陰で、棘の蔓が脈打つ。',attack:96,gridSkill:{type:'poison',cells:5,turns:5,power:4}},
  {name:'薄明の残響',kind:'ghost',bpm:72,hp:360,description:'輪郭がほどけ、影だけが遅れて揺れる。',attack:100,intentOrder:['pierce','guard','heal','heavy','guard','special']},
  {name:'晶殻の甲虫',kind:'crystal',bpm:138,hp:340,guard:.30,description:'透明な装甲が、二つの響きを返す。',attack:116},
- {name:'炉心の舞踏獣',kind:'furnace',bpm:108,hp:380,guard:.15,description:'熱を帯びた足取り。風の刻みと休符、低音と高音の掛け合いでいなそう。',attack:110,intentOrder:['heavy','guard','pierce','heal','guard','special']},
+ {name:'炉心の舞踏獣',kind:'furnace',bpm:108,hp:440,guard:.15,description:'熱を帯びた足取り。風の刻みと休符、低音と高音の掛け合いでいなそう。',attack:110,intentOrder:['heavy','guard','pierce','heal','guard','special']},
  {name:'脈動の浮遊核',kind:'pulse',bpm:78,hp:390,guard:.12,description:'キックのたびに和音が息をする。拍を支えるKickと、その間を活かす演奏で揺さぶろう。',attack:112,intentOrder:['heavy','guard','buff','pierce','heal','special']},
  {name:'終奏の指揮者',kind:'conductor',bpm:126,hp:440,guard:.18,description:'終幕を指揮する影。火の展開とモチーフの変化を、予告に合わせて奏でよう。',attack:118,intentOrder:['buff','pierce','guard','heavy','heal','special']}
 ];
@@ -945,7 +945,7 @@ async function finish(continuationAt=null){
   if(globalThis.ExperienceUI)ExperienceUI.waveform=battleWaveform;
   rememberSequence('attack');$('replay').disabled=true;await playbackAttack(result,color,'drums');
   if(hp<=0||enemyHp<=0){globalThis.ExperienceUI?.complete(hp,enemyHp,false);if(completeBattle())return;}
-  await enemyCounter(a,report,result);globalThis.ExperienceUI?.complete(hp,enemyHp,true);if(completeBattle())return;
+  await enemyCounter(a,report,result);globalThis.ExperienceUI?.complete(hp,enemyHp,true);if(completeBattle())return;shield=0;
  }
  if(completeBattle())return;
  $('replay').disabled=!lastMix.length;turn++;advanceGridHazards();update();
@@ -1013,8 +1013,8 @@ function draw(){
  // Neutral line weights separate sixteenths, beats and bars from colored effects.
  for(let i=0;i<=32;i++){
   const x=startX+(w-startX-2)*i/32,bar=i%16===0,beat=i%4===0;
-  paint.lineWidth=bar?3:beat?2:1;
-  paint.strokeStyle=bar?'#d0d2cb':beat?'#90958b':'#363c32';
+  paint.lineWidth=bar?1.5:1;
+  paint.strokeStyle=bar?'#d4f77d66':beat?'#ffffff2e':'#ffffff0d';
   paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();
  }
  paint.lineWidth=1;
@@ -1033,7 +1033,7 @@ function draw(){
  globalThis.PitchUI?.draw(paint,w,h,{stacked});
  if(state==='recording'||attackPlayhead!==null){
   const elapsed=attackPlayhead!==null?Math.min(duration,attackPlayhead):Math.max(0,Math.min(duration,ctx.currentTime-recordAudioAt));
-  $('timer').textContent=Math.max(0,duration-elapsed).toFixed(2);paint.strokeStyle='#eff1e9';const x=startX+(w-startX-2)*elapsed/duration;paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();
+  $('timer').textContent=Math.max(0,duration-elapsed).toFixed(2);const x=startX+(w-startX-2)*elapsed/duration;const glow=paint.createLinearGradient(x-18,0,x,0);glow.addColorStop(0,'#d4f77d00');glow.addColorStop(1,'#d4f77d2e');paint.fillStyle=glow;paint.fillRect(Math.max(startX,x-18),0,Math.min(18,x-startX),h);paint.strokeStyle='#f4ffd8';paint.lineWidth=1.5;paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();paint.lineWidth=1;
  }
  if(stacked&&savedMusicWindow&&ctx){const elapsed=Math.max(0,Math.min(duration,ctx.currentTime-savedMusicWindow.start)),x=startX+(w-startX-2)*elapsed/duration;paint.strokeStyle='#fff';paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();}
  document.querySelectorAll('#beatLights i').forEach((light,i)=>light.classList.toggle('on',i===visualBeat));

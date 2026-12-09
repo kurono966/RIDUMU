@@ -58,7 +58,7 @@ function performanceQuality(input,bpm,duration){
  }
  const intervals=onsets.slice(1).map((t,i)=>t-onsets[i]),average=mean(intervals);
  const deviation=Math.sqrt(mean(intervals.map(t=>(t-average)**2)));
- const regularity=intervals.length>=2?clamp(1-deviation/Math.max(.01,average))*clamp(average/(step*.25)):0;
+ const regularity=intervals.length>=2?clamp(1-deviation/Math.min(Math.max(.01,average),beat*.12))*clamp((average-step*.3)/(step*.4)):0;
  let repetition=0,timingConsistency=0;
  for(const period of [8,16]){
   const groups=new Map();
@@ -75,15 +75,15 @@ function performanceQuality(input,bpm,duration){
  // Require enough evidence, a clear speed change and precise subdivision timing;
  // random spacing or merely adding notes cannot earn this alternative score.
  const precision=Math.exp(-mean(onsets.map(t=>Math.abs(t-Math.round(t/step)*step)))/(beat*.025));
+ const subdivision=onsets.length>=4&&average>=step*.75?.82*precision:0;
  const orderly=intervals.slice(1).filter((gap,i)=>gap<=intervals[i]+beat*.025).length/Math.max(1,intervals.length-1);
- const accelerating=onsets.length>=6&&orderly>=.85&&mean(intervals.slice(-3))<.7*mean(intervals.slice(0,3))?.82*precision:0;
+ const accelerating=onsets.length>=6&&orderly>=.85&&mean(intervals.slice(-3))<.7*mean(intervals.slice(0,3))?.85*precision:0;
  const form=structure(input,duration,bpm),evolving=form.anchoredVariation*form.phrasePrecision;
- const score=clamp(Math.max(regularity,repetition,accelerating,evolving)),confidence=clamp((onsets.length-3)/5);
+ const score=clamp(Math.max(regularity,repetition,accelerating,evolving,subdivision)),confidence=clamp((onsets.length-2)/2);
  // Sparse heavy attacks stay neutral: too little evidence is not poor playing.
- // Add a rising reward only above solid consistency; chaotic input keeps its
- // existing penalty instead of receiving the same general damage increase.
- const skillBonus=.4*Math.pow(clamp((score-.65)/.35),2);
- const multiplier=clamp(1+confidence*(.4+.8*score+skillBonus-1),.4,2.2);
+ // Strongly reward accurate playing while reducing deliberately sloppy input to a minimal effect.
+ const skillBonus=.9*Math.pow(clamp((score-.55)/.45),1.6);
+ const multiplier=clamp(1+confidence*(.12+.78*Math.pow(score,1.5)+skillBonus-1),.1,2.2);
  return {count:events.length,regularity,repetition,timingConsistency,evolving,score,confidence,multiplier};
 }
 function analyze(input,duration=4,bpm=120){
@@ -123,8 +123,11 @@ function analyze(input,duration=4,bpm=120){
  const element=Object.keys(scores).reduce((a,b)=>scores[a]>=scores[b]?a:b);
  const weight=clamp(.5*kRatio+.3*low+.45*charged-.2*snareBurst),hits=Math.max(1,Math.min(8,Math.round(1+high*4+bursts*2+snareBurst*2-weight*2)));
  const power=count?24+18*weight+12*charged+3*alternation+8*clamp(count/8):0;
- const accuracy=clamp(.79+.12*regularity+.08*repetition,.6,.98);
- return {duration,bpm,step,count,kick,snare,density,meanInterval:mean,regularity,alternation,repetition,performanceQuality:performanceQuality(notes,bpm,duration),structure:structure(notes,duration,bpm),firstDensity:first/(duration/2),secondDensity:second/(duration/2),densityRise:rise,longestGap,hasLongGap:longestGap>=beat*1.5,bursts,snareBurst,offbeat,syncopation,charged,concentration,scores,element,weight,hits,power,accuracy,effect:clamp(.3+.45*irregularity+.25*scores[element]/2.5),grid,masks,slots};
+ const pq=performanceQuality(notes,bpm,duration);
+ const baseAccuracy=clamp(.75+.15*regularity+.08*repetition,.5,.98);
+ const scoredAccuracy=clamp(.18+.80*Math.pow(pq.score,.85),.18,.98);
+ const accuracy=baseAccuracy*(1-pq.confidence)+scoredAccuracy*pq.confidence;
+ return {duration,bpm,step,count,kick,snare,density,meanInterval:mean,regularity,alternation,repetition,performanceQuality:pq,structure:structure(notes,duration,bpm),firstDensity:first/(duration/2),secondDensity:second/(duration/2),densityRise:rise,longestGap,hasLongGap:longestGap>=beat*1.5,bursts,snareBurst,offbeat,syncopation,charged,concentration,scores,element,weight,hits,power,accuracy,effect:clamp(.3+.45*irregularity+.25*scores[element]/2.5),grid,masks,slots};
 }
 function resolve(a,enemy){
  let affinity=1,aim=a.accuracy;

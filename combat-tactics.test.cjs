@@ -96,6 +96,6 @@ test('dense duplicate input never multiplies shields, support, damage or action 
  assert.equal(b.shield,a.shield);assert.equal(b.result.total,a.result.total);assert.deepEqual(b.tactics,a.tactics);
  const extreme=Array.from({length:2000},(_,i)=>({t:i*.001,type:i%2?'kick':'snare',duration:99,midi:i%2?36:43}));
  const bass=C.bass(extreme,extreme,120,4,[],{id:'heavy'}),lead=C.lead(extreme,120,4,[]),attack=R.analyze(extreme);
- assert.ok(bass.shield<=72);assert.ok(lead.attack<=.1);assert.ok(R.resolve(attack,{kind:'machine'}).total<500);
+ assert.ok(bass.shield<=90);assert.ok(lead.attack<=.1);assert.ok(R.resolve(attack,{kind:'machine'}).total<500);
  for(const value of Object.values(C.tactics(attack,bass,lead,{id:'buff'})))if(typeof value==='number')assert.ok(value>=0&&value<=1);
 });

@@ -77,3 +77,16 @@ test('new opening actions and bounded defense agree with real game execution',as
   assert.ok(actual.after.shield<=90);
  }
 });
+
+test('accurate playing deals pronounced damage while deliberately inaccurate playing yields minimal effect',()=>{
+ const bpm=120,dur=4,h=hats(bpm),enemy={kind:'fly',hp:640,attack:30};
+ const clean=Array.from({length:16},(_,i)=>({type:i%2?'snare':'kick',t:i*.25,rawT:i*.25,inputT:i*.25}));
+ const jitter=[.045,-.04,.042,-.038,.035,-.044,.041,-.036,-.042,.038,-.035,.046,-.039,.034,-.044,.04];
+ const sloppy=clean.map((n,i)=>({...n,t:Math.max(0,n.t+jitter[i]),rawT:Math.max(0,n.t+jitter[i]),inputT:Math.max(0,n.t+jitter[i])}));
+ const spam=Array.from({length:128},(_,i)=>({type:i%2?'snare':'kick',t:i*.03125,rawT:i*.03125,inputT:i*.03125}));
+ const evalDrums=d=>R.resolve(G.enrich(R.analyze(d,dur,bpm),G.analyzeRelations(d,h,bpm,dur)),enemy);
+ const good=evalDrums(clean),bad=evalDrums(sloppy),spammed=evalDrums(spam);
+ assert.ok(good.efficiency>1.5);assert.ok(bad.efficiency<.1);assert.ok(spammed.efficiency<.05);
+ assert.ok(good.total>bad.total*5);assert.ok(good.total>spammed.total*5);
+ assert.ok(bad.total<=10);assert.ok(spammed.total<=10);
+});
