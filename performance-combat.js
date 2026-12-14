@@ -30,7 +30,8 @@
     for(const group of groups.values())for(const e of group){const peers=group.filter(p=>Math.floor(p.q/16)!==Math.floor(e.q/16));if(peers.length)errors.push(Math.abs(e.offset-mean(peers.map(p=>p.offset))));}
     const coverage=errors.length/Math.max(1,source.length);
     if(errors.length<4||coverage<.6)continue;
-    const error=mean(errors),score=clamp(1-error/(step*.2));
+    // Fast tempi are never stricter in milliseconds than BPM 82 (the first enemy).
+    const error=mean(errors),score=clamp(1-error/(Math.max(step,60/82/4)*.2));
     // Unobserved notes cannot disappear from the score by choosing a complex model.
     const adjusted=score*coverage;
     if(!best||adjusted>best.score)best={score:adjusted,errorMs:error*1000,coverage,count:errors.length,period};
@@ -48,8 +49,8 @@
   const relative=relations.length?mean(relations.map(r=>r.score)):null;
   const score=own&&relative!==null?.35*own.score+.65*relative:own?.score??relative;
   const confidence=score==null?0:clamp((source.length-2)/2);
-  const multiplier=enabled&&score!=null?1+confidence*(target(score)-1):1;
-  // Shields forgive ordinary human timing: 75% accuracy already counts as exact.
+  // Ordinary human timing is forgiven with the same lift as rhythm.js; shields forgive more (75% counts as exact).
+  const multiplier=enabled&&score!=null?1+confidence*(target(score<=.5?score:.5+.5*Math.pow((score-.5)/.5,.6))-1):1;
   const guardMultiplier=enabled&&score!=null?1+confidence*(target(clamp(score/.75))-1):1;
   return {score:score==null?null:100*score,guardMultiplier,own:own?{...own,score:100*own.score}:null,relations:relations.map(r=>({...r,score:100*r.score})),confidence,multiplier};
  }
