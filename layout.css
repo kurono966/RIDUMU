@@ -52,7 +52,7 @@ body.custom-layout #game .console>.timeline { flex:0 0 110px; min-height:44px; }
  body.custom-layout #game .enemy-info .eyebrow { margin:0 0 5px; }
  body.custom-layout #game .battlefield { grid-column:2; grid-row:1; min-height:0; height:100%; width:100%; }
  body.custom-layout #game .enemy-state { grid-column:3; grid-row:1; align-self:center; margin:0; padding:8px 10px; max-height:100%; overflow:auto; }
- body.custom-layout #game #enemyState .enemy-next-help { display:none; }
+ body.custom-layout #game #enemyState .enemy-next-help { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
  body.custom-layout #game .player-strip { grid-column:1/-1; grid-row:2; padding:6px 0; }
  body.custom-layout #game #discoveries:not(.layout-hidden) { position:absolute; left:16px; bottom:38px; max-width:30%; max-height:38px; overflow:auto; padding:2px; background:var(--panel); }
  body.custom-layout #game>.console { position:relative; overflow:hidden; padding:10px 14px; gap:5px; }
@@ -130,4 +130,22 @@ body.custom-layout #game .console>.timeline { flex:0 0 110px; min-height:44px; }
  body.custom-layout #game .console>.timeline { flex-basis:44px; }
  body.custom-layout #game .section-label { display:none; }
  body.custom-layout #game header .brand { display:none; }
+}
+/* Result strip: name, accuracy and damage share one row so the strip is not clipped;
+   it may grow a little (taken from the timeline) when Bass/Lead details are shown. */
+@media(min-width:760px) {
+ body.custom-layout #game #mobileMoveSlot { height:auto; flex-basis:auto; max-height:104px; }
+ body.custom-layout #mobileMoveSlot>#result .result-content>div:first-child { flex:1 1 auto; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; }
+ body.custom-layout #mobileMoveSlot>#result .result-content>div:first-child>p { flex-basis:100%; margin:2px 0 0; }
+ body.custom-layout #mobileMoveSlot>#result :is(.result-cause,.result-feedback):empty { display:none; }
+ /* The 300px gutter is only needed while the effects pad is open. */
+ body.custom-layout #game:has(#effectsPanel[hidden])>.console>:is(#hat,.performance-input-slot,#restorePads,#mobileMoveSlot,.timeline) { margin-right:0; }
+}
+@media(min-width:760px) and (max-height:679px) {
+ body.custom-layout #game #mobileMoveSlot { height:auto; max-height:88px; }
+}
+/* If results push the console past its height, scroll the console but keep start/stop pinned. */
+@media(min-width:760px) {
+ body.custom-layout #game>.console { overflow-y:auto; overscroll-behavior:contain; }
+ body.custom-layout #game>.console>.controls { position:sticky; bottom:0; z-index:3; background:var(--panel); }
 }

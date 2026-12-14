@@ -22,11 +22,12 @@
 #enemyActionResult[data-tone=buff],#enemyActionResult[data-tone=attack]{border-color:#e4ad76}
 #enemyActionResult[data-tone=heal]{border-color:#9bc88e}
 #game #enemyState [hidden]{display:none!important}
+@media(min-width:760px) and (max-height:600px){#game #enemyState .enemy-next-help{display:none!important}}
+@media(max-width:759px){#game #enemyState .enemy-next-help{font-size:9px;line-height:1.35;margin-top:2px}}
 @media(max-width:759px),(max-height:600px){
  #game .enemy-state{margin:2px 8px 3px;padding:4px 7px;font-size:10px;line-height:1.4}
  .enemy-effects{gap:5px;flex-wrap:nowrap}.enemy-armor-badge,.enemy-attack-badge{padding:1px 5px;white-space:nowrap}
  #game #enemyState .enemy-intent{margin-top:3px;padding-top:3px}.enemy-next-row{gap:5px}.enemy-next-row>strong,.enemy-next-row>span{font-size:10px}
- #game #enemyState .enemy-next-help{display:none}
  #enemyActionResult{margin-top:3px;padding:3px 5px;gap:4px;line-height:1.4}
  #enemyActionResult>small{display:none}#enemyActionResult>strong,#enemyActionResult>span{font-size:9px}
 }
