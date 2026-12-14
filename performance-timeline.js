@@ -48,7 +48,7 @@
     const gate=holding?Math.max(0,Math.min(now,recordAt+duration)-holding.at):Math.max(0,n.duration??0);
     p.fillStyle=selected?.voice===lane.id&&selected.indices.includes(index)?'#fff':lane.color;p.strokeStyle=p.fillStyle;
     if(gate>0)p.fillRect(x,atY-2,Math.max(2,g.x(n.t+gate)-x),4);
-    if(lane.active){p.save();p.shadowColor=p.fillStyle;p.shadowBlur=8;p.beginPath();p.arc(x,atY,3.5,0,Math.PI*2);p.fill();p.restore();}
+    if(lane.active){p.beginPath();p.arc(x,atY,3.5,0,Math.PI*2);p.fill();}
     else{p.lineWidth=1.5;p.strokeRect(x-2.5,atY-2.5,5,5);}
     if(melodic&&g.row>=25&&width>=700){const pitch=midi(n,lane.id);if(Number.isFinite(pitch)){p.font='9px Arial';p.fillText(['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][pitch%12]+(Math.floor(pitch/12)-1),x+5,atY-4);}}
    });p.restore();

@@ -1017,7 +1017,7 @@ function draw(){
  for(let i=0;i<=32;i++){
   const x=startX+(w-startX-2)*i/32,bar=i%16===0,beat=i%4===0;
   paint.lineWidth=bar?1.5:1;
-  paint.strokeStyle=bar?'#d4f77d66':beat?'#ffffff2e':'#ffffff0d';
+  paint.strokeStyle=bar?'#ffffff40':beat?'#ffffff1f':'#ffffff0a';
   paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();
  }
  paint.lineWidth=1;
@@ -1036,7 +1036,7 @@ function draw(){
  globalThis.PitchUI?.draw(paint,w,h,{stacked});
  if(state==='recording'||attackPlayhead!==null){
   const elapsed=attackPlayhead!==null?Math.min(duration,attackPlayhead):Math.max(0,Math.min(duration,ctx.currentTime-recordAudioAt));
-  $('timer').textContent=Math.max(0,duration-elapsed).toFixed(2);const x=startX+(w-startX-2)*elapsed/duration;const glow=paint.createLinearGradient(x-18,0,x,0);glow.addColorStop(0,'#d4f77d00');glow.addColorStop(1,'#d4f77d2e');paint.fillStyle=glow;paint.fillRect(Math.max(startX,x-18),0,Math.min(18,x-startX),h);paint.strokeStyle='#f4ffd8';paint.lineWidth=1.5;paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();paint.lineWidth=1;
+  $('timer').textContent=Math.max(0,duration-elapsed).toFixed(2);const x=startX+(w-startX-2)*elapsed/duration;paint.strokeStyle='#f4ffd8';paint.lineWidth=1.5;paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();paint.lineWidth=1;
  }
  if(stacked&&savedMusicWindow&&ctx){const elapsed=Math.max(0,Math.min(duration,ctx.currentTime-savedMusicWindow.start)),x=startX+(w-startX-2)*elapsed/duration;paint.strokeStyle='#fff';paint.beginPath();paint.moveTo(x,0);paint.lineTo(x,h);paint.stroke();}
  document.querySelectorAll('#beatLights i').forEach((light,i)=>light.classList.toggle('on',i===visualBeat));
