@@ -14,6 +14,16 @@ const enemies=[
 // Game mode and encounter progression; normal mode keeps the original lineup.
 const copyEnemy=enemy=>({...enemy,...(enemy.intentOrder?{intentOrder:[...enemy.intentOrder]}:{}),...(enemy.gridSkill?{gridSkill:{...enemy.gridSkill}}:{})});
 const standardEnemies=enemies.map(copyEnemy);
+// Pristine roster. Difficulty rescales standardEnemies in place, which every mode,
+// roguelite encounter and attack cap copies from.
+const baseEnemies=enemies.map(copyEnemy);
+let difficulty=globalThis.Difficulty?.load()??'normal';
+function applyDifficulty(id){
+ if(!globalThis.Difficulty)return;
+ difficulty=Difficulty.byId(id).id;
+ standardEnemies.splice(0,standardEnemies.length,...baseEnemies.map(e=>Difficulty.apply(copyEnemy(e),difficulty)));
+}
+applyDifficulty(difficulty);enemies.splice(0,enemies.length,...standardEnemies.map(copyEnemy));
 let gameMode='normal',rogueRun=null,rogueChoosing=false;
 function prepareMode(mode){
  globalThis.StageFX?.reset();
@@ -224,6 +234,19 @@ if(autoHatControl){
   autoHat=autoHatControl.checked;
   try{localStorage.setItem('ridumu-auto-hat',String(autoHat));}catch{}
   if(state==='ready')ready();
+ };
+}
+const difficultyControl=$('difficulty');
+if(difficultyControl&&globalThis.Difficulty){
+ const help=$('difficultyHelp'),describe=note=>{if(help)help.textContent=Difficulty.byId(difficulty).help+(note?` ${note}`:'');};
+ difficultyControl.value=difficulty;describe();
+ difficultyControl.onchange=()=>{
+  applyDifficulty(difficultyControl.value);Difficulty.save(difficulty);
+  // An untouched enemy waiting for its first turn switches now; later normal-mode enemies always follow.
+  const fresh=gameMode==='normal'&&state==='ready'&&turn===1&&enemyHp===enemies[stage].hp;
+  if(gameMode==='normal')for(let i=fresh?stage:stage+1;i<enemies.length;i++)enemies[i]=copyEnemy(standardEnemies[i]);
+  if(fresh){enemyHp=enemies[stage].hp;update();renderBattlePlan();}
+  describe(fresh?'（この敵から反映）':'（次の敵から反映）');
  };
 }
 try{continuousInput=localStorage.getItem('ridumu-continuous-input')==='true';}catch{}

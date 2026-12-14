@@ -322,6 +322,16 @@
           閉じる
         </button>
       </div>
+      <fieldset>
+        <legend>難易度</legend>
+        <label class="quantize-control" for="difficulty"><span>難易度</span><select id="difficulty" aria-describedby="difficultyHelp">
+  <option value="easy">やさしい</option>
+  <option value="normal">ふつう</option>
+  <option value="hard">むずかしい</option>
+  <option value="oni">おに</option>
+</select></label>
+        <p id="difficultyHelp" class="setting-help">標準のバランス。</p>
+      </fieldset>
       <fieldset><legend>画面</legend><button id="openLayout" type="button" aria-haspopup="dialog">画面をカスタマイズ</button><p class="setting-help">表示する情報と配置を変更できます。変更はこのブラウザに保存されます。</p></fieldset>
       <fieldset>
         <legend>タイミング</legend>
@@ -636,7 +646,8 @@
     <script src="enemy-art.js?v=4"></script>
     <script src="enemy-state.js?v=1"></script>
     <script src="performance-timeline.js?v=4"></script>
-    <script src="game.js?v=51"></script>
+    <script src="difficulty.js?v=1"></script>
+    <script src="game.js?v=52"></script>
     <script src="drum-ui.js?v=1"></script>
     <script src="synth-ui.js?v=8"></script>
     <script src="history-ui.js?v=8"></script>
