@@ -36,7 +36,7 @@
  const validRank=rank=>Number.isSafeInteger(rank)&&rank>=1;
  function valueAt(item){const g=byId(item.id);return g&&validRank(item.rank)?g.values[0]+(item.rank-1)*(g.values[1]-g.values[0]):0;}
  function effectText(item){const g=byId(item.id),value=valueAt(item),label={attack:'攻撃',shield:'盾',heal:'HP',pierce:'貫通強度'}[g.kind];return label+' +'+(['attack','pierce'].includes(g.kind)?(Math.round(value*1000)/10)+'%':Math.round(value))+(g.kind==='shield'?'（所持中の盾容量 +'+Math.round(value)+'）':'');}
- const shieldCapacity=inventory=>90+Math.round((inventory??[]).filter(item=>byId(item.id)?.kind==='shield').reduce((sum,item)=>sum+valueAt(item),0));
+ const shieldCapacity=inventory=>120+Math.round((inventory??[]).filter(item=>byId(item.id)?.kind==='shield').reduce((sum,item)=>sum+valueAt(item),0));
  function shuffle(values,rng=Math.random){const out=[...values];for(let i=out.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;}
  function encounter(enemy,kind='normal',floor=1){
   const out=copy(enemy),growth=Math.max(0,floor-1),hp=(kind==='elite'?1.2:kind==='session'?1.1:1)*(1+.1*growth),attack=(kind==='elite'?1.12:1)*(1+.035*growth);

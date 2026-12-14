@@ -18,7 +18,7 @@
    const P=typeof module!=='undefined'?require('./pitch-combat.js'):root.PitchCombat;if(P)analysis=P.apply(analysis,bass.pitch,lead.pitch);
    analysis.tactics=C.tactics(analysis,bass,lead,enemy);
    const result=R.resolve(analysis,enemy);
-   const shield=Math.min(90,bass.shield+Math.round(bass.shield*(lead.shieldEfficiency+ensemble.bonus.shieldEfficiency))+ensemble.bonus.shield);
+   const shield=Math.min(120,bass.shield+Math.round(bass.shield*(lead.shieldEfficiency+ensemble.bonus.shieldEfficiency))+ensemble.bonus.shield);
    return {analysis,result,groove,ensemble,shield,parts,hat,bass,lead,tactics:analysis.tactics};
   }
   const normal=evaluate(false);

@@ -94,7 +94,7 @@
   const selected=new Set(value.ensemble.selected.map(s=>s.id)),p=value.lead.pitch?.effects??{},candidates=[];
   const add=(id,when,text,priority=1)=>{if(when)candidates.push({id,text,priority});};
   add('armor',(enemy.guard??0)>0&&(p.pierce??0)<.08,'Leadで大きく跳躍して、敵の装甲シールド貫通を試そう。',3);
-  add('lock',!selected.has('grooveLock')&&!selected.has('bassLaidBack')&&value.bass.shield>0&&value.shield<90,'KickとBassを揃えるか、Bassを少し後ろに置いて間隔を保つ連携を試そう。',2);
+  add('lock',!selected.has('grooveLock')&&!selected.has('bassLaidBack')&&value.bass.shield>0&&value.shield<120,'KickとBassを揃えるか、Bassを少し後ろに置いて間隔を保つ連携を試そう。',2);
   add('response',!selected.has('response'),'Drumsのアクセントの少し後にLeadを返し、掛け合いを試そう。');
   add('rise',(p.attack??0)<.07,'Leadを少しずつ上げ、攻撃支援を試そう。');
   add('fall',value.received.damage>0&&(p.weaken??0)<.06&&value.reduction.total<.55,'Leadを下降させ、次の反撃を弱めてみよう。',2);

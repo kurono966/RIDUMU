@@ -40,7 +40,7 @@ function renderRogueRun(){
  globalThis.RogueUI?.render(rogueRun,{hp,shield});
  syncRunAudio();
 }
-function playerShieldCapacity(){return rogueRun?(globalThis.RogueRun?.shieldCapacity?.(rogueRun.gear)??90):90;}
+function playerShieldCapacity(){return rogueRun?(globalThis.RogueRun?.shieldCapacity?.(rogueRun.gear)??120):120;}
 async function chooseRogueReward(){
  if(!rogueRun)return false;
  const run=rogueRun,oldFloor=run.floor;
@@ -680,6 +680,8 @@ function sequence(a){$('sequence').replaceChildren();
  ['kick','snare'].forEach(type=>{const row=document.createElement('div');row.className='seq-row';const label=document.createElement('label');label.textContent=last.some(n=>n.pitch!==undefined)?(type==='kick'?'LOW':'HIGH'):instruments.find(i=>i.id===lastInstrument).lanes[type==='kick'?0:1];row.append(label);for(let i=0;i<a.slots;i++){const cell=document.createElement('span');cell.className='cell'+(i%4===0?' beat':'')+(a.grid.some(n=>n.type===type&&n.q===i)?' on':'');if(last.some(n=>n.type===type&&n.duration>0&&i*a.step>n.t&&i*a.step<n.t+n.duration))cell.classList.add('sustain');cell.dataset.type=type;cell.dataset.q=i;const pitches=a.grid.filter(n=>n.type===type&&n.q===i&&n.pitch!==undefined).map(n=>n.midi!==undefined?midiName(n.midi):melodyNames[n.pitch]);cell.title=`${(i*a.step).toFixed(3)}秒${pitches.length?' / '+pitches.join('・'):''}`;if(pitches.length)cell.textContent=pitches.join('·');row.append(cell);}$('sequence').append(row);});}
 let shield=0,cycleBass=null,cycleLead=null,cycleEnsemble=null;
 let feedbackCarryShield=0;
+// Half of the shield left after the enemy's action carries into the next cycle.
+const SHIELD_CARRY=.5;
 const battleRound=()=>Math.floor((turn-1)/3)+1;
 const currentZones=()=>GridEffects.create(battleRound(),stage);
 const attackNames={stone:'岩腕の叩きつけ',fly:'翼の突進',machine:'電撃放射',plant:'毒棘の噴射',ghost:'残響の衝撃波',crystal:'晶殻の衝撃波',furnace:'炉心の踏み鳴らし',pulse:'脈動の圧力波',conductor:'終奏の指揮棒'};
@@ -902,6 +904,7 @@ async function finish(continuationAt=null){
   cycleBass=PerformanceCombat.bass(notes,tracks.get('drums')??[],lastBpm,lastDuration,zones,enemyIntent(),{references:{hat:hatNotes}});
   cycleBass.rawShield=cycleBass.shield;const tone=Synth.style(synthTracks.get('bass'),tracks.get('bass')??[],lastDuration);cycleBass.shield=Math.round(cycleBass.shield*tone.shield);const before=shield;shield=Math.min(playerShieldCapacity(),shield+cycleBass.shield);cycleBass.pitchShieldApplied=shield-Math.min(playerShieldCapacity(),before+Math.round((cycleBass.rhythmShield??cycleBass.rawShield)*tone.shield));if(shield>before){battleWaveform?.trigger('shield');globalThis.StageFX?.shield(shield-before);}renderBattlePlan();
   const causes=[`Bassの配置と長さ → シールド +${shield-before}`];
+  if(before>0)causes.push(`前の周の盾を持ち越し +${before}`);
   if(cycleBass.placement?.style==='behind')causes.push(`Kickより平均${Math.round(cycleBass.placement.delayMs)}ms後ろを保った → 後ノリの防壁`);
   else if(cycleBass.locked)causes.push('KickとBassが重なった → シールド増加');
   if(cycleBass.prepared>.4)causes.push(`${cycleBass.strikeBeat}拍目をBassで支えた → 防御準備`);
@@ -945,7 +948,7 @@ async function finish(continuationAt=null){
   if(globalThis.ExperienceUI)ExperienceUI.waveform=battleWaveform;
   rememberSequence('attack');$('replay').disabled=true;await playbackAttack(result,color,'drums');
   if(hp<=0||enemyHp<=0){globalThis.ExperienceUI?.complete(hp,enemyHp,false);if(completeBattle())return;}
-  await enemyCounter(a,report,result);globalThis.ExperienceUI?.complete(hp,enemyHp,true);if(completeBattle())return;shield=0;
+  await enemyCounter(a,report,result);globalThis.ExperienceUI?.complete(hp,enemyHp,true);if(completeBattle())return;shield=Math.round(shield*SHIELD_CARRY);renderBattlePlan();
  }
  if(completeBattle())return;
  $('replay').disabled=!lastMix.length;turn++;advanceGridHazards();update();
