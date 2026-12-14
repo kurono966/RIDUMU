@@ -13,7 +13,7 @@
   stone:{chords:['Cm7','Abmaj7','Fm7','Gm7'],wave:'triangle',cutoff:1100,resonance:.7,detune:1,attack:.025,decay:.08,sustain:.86,release:.16,level:1},
   fly:{chords:['Ebmaj7','Bbadd9','Cm7','Abmaj7'],wave:'triangle',harmonic:.25,cutoff:3600,resonance:.5,detune:4,attack:.008,decay:.025,sustain:.92,release:.035,level:1.15},
   machine:{chords:['Cmadd9','Gm7','Abmaj7','Bbsus2'],wave:'sawtooth',cutoff:1400,resonance:1.8,detune:0,attack:.008,decay:.055,sustain:.7,release:.09,level:1.3},
-  plant:{chords:['Fm7','Cm7','Abmaj7','Gm7'],wave:'square',cutoff:950,resonance:1.2,detune:2,attack:.02,decay:.11,sustain:.73,release:.13,level:.72},
+  plant:{chords:['Fm7','Cm7','Abmaj7','Gm7'],wave:'square',cutoff:950,resonance:1.2,detune:2,attack:.02,decay:.11,sustain:.73,release:.13,level:.9},
   ghost:{chords:['Cm9','Abmaj7','Ebmaj7','Gm7'],wave:'sine',harmonic:.3,cutoff:2000,resonance:.4,detune:7,attack:.09,decay:.18,sustain:.9,release:.32,level:1.05},
   crystal:{chords:['Abmaj7','Bbsus2','Gm7','Cm9'],wave:'triangle',harmonic:.32,cutoff:3800,resonance:.6,detune:3,attack:.006,decay:.16,sustain:.62,release:.24,level:1.15},
   furnace:{chords:['Fm7','Abmaj7','Cmadd9','Gm7'],wave:'triangle',harmonic:.2,cutoff:1700,resonance:1,detune:2,attack:.02,decay:.12,sustain:.7,release:.18,level:1.05},
@@ -96,10 +96,10 @@
    const spec=saved?.tone??progression(kind),chord=chordAt(chordIndex(index));
    const filter=ctx.createBiquadFilter(),amp=ctx.createGain(),sources=[],blends=[];
    filter.type='lowpass';filter.frequency.value=spec.cutoff;filter.Q.value=spec.resonance;filter.connect(amp);amp.connect(bus);
-   // +4.1 dB of chord gain and a fuller sustain keep accompaniment present
-   // beneath live playing, while preserving each hit's accent and release.
+   // Chord gain (+4.1 dB, then another +4 dB) and a fuller sustain keep accompaniment
+   // clearly present beneath live playing, while preserving each hit's accent and release.
    const legacy=saved&&!saved.rhythm,attack=legacy?spec.attack:Math.min(spec.attack,length*.3),decay=legacy?spec.decay:Math.min(spec.decay,length*.3),release=legacy?spec.release:Math.min(spec.release,length*.4);
-   const peak=.168*spec.level*velocity/Math.sqrt(chord.notes.length),sustain=spec.sustain+(1-spec.sustain)*.15,attackEnd=start+attack,decayEnd=attackEnd+decay,hold=Math.max(decayEnd,start+length-(legacy ? .04 : release)),end=hold+release;
+   const peak=.27*spec.level*velocity/Math.sqrt(chord.notes.length),sustain=spec.sustain+(1-spec.sustain)*.15,attackEnd=start+attack,decayEnd=attackEnd+decay,hold=Math.max(decayEnd,start+length-(legacy ? .04 : release)),end=hold+release;
    amp.gain.setValueAtTime(0,start);amp.gain.linearRampToValueAtTime(peak,attackEnd);
    amp.gain.linearRampToValueAtTime(peak*sustain,decayEnd);amp.gain.setValueAtTime(peak*sustain,hold);amp.gain.linearRampToValueAtTime(0,end);
    const naturalEnd=end+.02;
