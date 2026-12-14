@@ -59,9 +59,9 @@ let damageCalculation=null;
 function renderReport(report){
  const groove=report.timingGroove;
  const p=groove?Groove.precision(groove):null;
- $('timingAccuracy').textContent=p?.score!=null?`正確さ ${p.score.toFixed(1)}% · ${p.label}`:'正確さ — 判定待ち';
+ $('timingAccuracy').textContent=p?.score!=null?`正確さ ${p.score.toFixed(1)}% · ${p.label}`:'正確さ — 判定なし（入力が少ない）';
  $('timingAccuracy').title=p?.score!=null?`入力補正前のDrumsとHatを評価。${p.label}の基準からの平均誤差 ${p.errorMs.toFixed(1)}ms。拍への一致、または別小節での同じズレ方の再現を評価。`:'DrumsとHatの入力・反復が揃うと評価します。';
- $('performanceSummary').textContent=p?.score!=null?`正確さ ${p.score.toFixed(1)}% / ${p.label} / 平均誤差 ${p.errorMs.toFixed(1)}ms`:'正確さ — 判定待ち（DrumsとHatの入力・反復が必要）';
+ $('performanceSummary').textContent=p?.score!=null?`正確さ ${p.score.toFixed(1)}% / ${p.label} / 平均誤差 ${p.errorMs.toFixed(1)}ms`:'正確さ — 判定なし（DrumsとHatの入力・反復が必要）';
  const parts=Object.entries(report.partTiming??{}).filter(([,t])=>t);
  $('partTimingAccuracy').hidden=parts.length===0;
  $('partTimingAccuracy').textContent=parts.map(([voice,t])=>`${voice==='bass'?'Bass':'Lead'} ${t.score==null?'判定待ち':t.score.toFixed(1)+'%'}${t.placement?.style==='behind'?' · 後ノリ':''}`).join(' / ');
