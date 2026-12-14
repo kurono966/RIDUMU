@@ -8,6 +8,9 @@
  const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;
  // Learn a recurring feel from other cycles, never from the hit being scored.
  // Constant phase, swing and unequal repeating motifs are all valid targets.
+ const SHIELD_CAP=120;
+ // Timing quality curve: 0% → ×0.08, about 85% → ×1, 100% → ×1.5.
+ function target(score){return .08+.67*Math.pow(score,1.5)+.75*Math.pow(clamp((score-.55)/.45),1.6);}
  function timing(notes,references,bpm=120,duration=4,enabled=true){
   const step=60/bpm/4,mod=(n,m)=>(n%m+m)%m;
   const clean=ns=>{
@@ -45,9 +48,10 @@
   const relative=relations.length?mean(relations.map(r=>r.score)):null;
   const score=own&&relative!==null?.35*own.score+.65*relative:own?.score??relative;
   const confidence=score==null?0:clamp((source.length-2)/2);
-  const target=.08+.67*Math.pow(score??0,1.5)+.75*Math.pow(clamp(((score??0)-.55)/.45),1.6);
-  const multiplier=enabled&&score!=null?1+confidence*(target-1):1;
-  return {score:score==null?null:100*score,own:own?{...own,score:100*own.score}:null,relations:relations.map(r=>({...r,score:100*r.score})),confidence,multiplier};
+  const multiplier=enabled&&score!=null?1+confidence*(target(score)-1):1;
+  // Shields forgive ordinary human timing: 75% accuracy already counts as exact.
+  const guardMultiplier=enabled&&score!=null?1+confidence*(target(clamp(score/.75))-1):1;
+  return {score:score==null?null:100*score,guardMultiplier,own:own?{...own,score:100*own.score}:null,relations:relations.map(r=>({...r,score:100*r.score})),confidence,multiplier};
  }
  function scalePitch(pitch,multiplier,skip=[]){
   if(!pitch)return pitch;
@@ -85,9 +89,9 @@
   },0);
   const quality=timing(notes,{drums:kicks,...context.references},bpm,duration,context.enabled!==false);
   const linked=placement.style==='behind'?Math.max(locked/Math.max(1,slots.size),placement.score):locked/Math.max(1,slots.size);
-  const shield=Math.round((5+10*Math.min(1,strong/4)+20*sustain+10*linked+8*repetition+25*anchor)*quality.multiplier);
+  const shield=Math.round((5+10*Math.min(1,strong/4)+20*sustain+10*linked+8*repetition+25*anchor)*quality.guardMultiplier);
   const pitch=scalePitch(root.PitchCombat?.analyze(notes,'bass',bpm,duration),quality.multiplier,['shield']),pitchShield=Math.round(shield*(pitch?.effects.shield??0));
-  return {shield:Math.min(90,shield+pitchShield),rhythmShield:shield,pitchShield,pitch,timing:{...quality,placement},placement,strong,sustain,repetition,locked,zone,prepared:anchor,strikeBeat:attackBeat(intent)};
+  return {shield:Math.min(SHIELD_CAP,shield+pitchShield),rhythmShield:shield,pitchShield,pitch,timing:{...quality,placement},placement,strong,sustain,repetition,locked,zone,prepared:anchor,strikeBeat:attackBeat(intent)};
  }
  function lead(notes,bpm,duration,zones,context={}){
   notes=phrase(notes,bpm,duration);

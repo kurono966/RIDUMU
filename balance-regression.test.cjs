@@ -74,7 +74,7 @@ test('new opening actions and bounded defense agree with real game execution',as
   const pk=packet(enemy,intent,pr),expected=Review.evaluate(pk),actual=await game.cycle(pr,pk.hats);
   assert.equal(actual.damage,expected.result.total);assert.equal(actual.shieldAtAttack,expected.shield);
   assert.ok(actual.after.enemyHp>0,enemy.kind+' must get an opening action against the former swing winner');
-  assert.ok(actual.after.shield<=90);
+  assert.ok(actual.after.shield<=120);
  }
 });
 

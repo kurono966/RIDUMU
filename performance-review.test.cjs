@@ -23,7 +23,7 @@ test('counterfactual evaluation is deterministic, read-only and responds to ever
  assert.equal(Review.evaluate(p,{omit:'drums'}).result.total,0);
 });
 test('actual benefits respect overkill, held shields and zero-value caps',()=>{
- const p=packet();p.conditions.shield=90;p.conditions.enemyHp=1;
+ const p=packet();p.conditions.shield=120;p.conditions.enemyHp=1;
  const result=Review.factors(p);assert.equal(result.actual.damage,1);assert.equal(result.actual.shieldGenerated,0);assert.equal(result.actual.received.damage,0);
  assert(result.all.every(f=>f.damage>0||f.shield>0||f.saved>0));assert(!result.all.some(f=>['pitch','ensemble','timbre','groove','rhythm'].includes(f.id)));
  p.conditions.shield=0;const killed=Review.factors(p);assert(killed.actual.shieldGenerated>0);assert(!killed.all.some(f=>f.id==='bass'),'a shield discarded after killing the enemy is not a useful battle bonus');
