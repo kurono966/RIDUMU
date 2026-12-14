@@ -121,10 +121,11 @@ function enrich(analysis,groove){
   const recognized=!['unstable','other','none'].includes(p.id);
   const effective=recognized&&pNorm>.8&&(!q||q.score>=.25)?pNorm:Math.min(pNorm,q?.score??pNorm);
   const conf=Math.max(q?.confidence??0,groove.confidence);
-  const skill=.9*Math.pow(clamp((effective-.55)/.45),1.6);
-  const mult=Math.max(.1,Math.min(2.2,1+conf*(.12+.78*Math.pow(effective,1.5)+skill-1)));
+  // Same leniency curve as rhythm.js.
+  const felt=effective<=.5?effective:.5+.5*Math.pow(clamp((effective-.5)/.5),.6),skill=.9*Math.pow(clamp((felt-.55)/.45),1.6);
+  const mult=Math.max(.1,Math.min(2.2,1+conf*(.12+.78*Math.pow(felt,1.5)+skill-1)));
   a.performanceQuality={...q,multiplier:mult,precisionScore:p.score};
-  a.accuracy=Math.min(.98,Math.max(.15,.18+.80*Math.pow(effective,.85)+.04*Math.max(groove.tight,groove.pocket,intentional)));
+  a.accuracy=Math.min(.98,Math.max(.15,.18+.80*Math.pow(felt,.85)+.04*Math.max(groove.tight,groove.pocket,intentional)));
  }else{
   const unstablePenalty=groove.unstable>.35?clamp(1-(groove.unstable-.35)/.45*.75):1;
   if(q&&unstablePenalty<1)a.performanceQuality={...q,multiplier:Math.max(.1,q.multiplier*unstablePenalty)};
@@ -186,7 +187,10 @@ function describe(g){
 // Intentional feel is measured against its recurring phase, not straight-grid error.
 function precision(g){
  const id=classify(g),names={tight:'タイト／ジャスト',swing:'スウィング',drunk:'ドランク',laidBack:'レイドバック',pushed:'前ノリ',snarePushed:'前ノリスネア',pocket:'ポケット',hatLaidBack:'Hat後ノリ',hatPushed:'Hat前ノリ',unstable:'不安定',other:'ノリ探索中',none:'判定待ち'};
- const step=60/(g?.hat?.bpm??120)/4,tolerance=step*.2;
+ // Fast tempi are never stricter in milliseconds than BPM 82 (the first enemy). Input denser than
+ // sixteenth notes (mashing) keeps the strict tempo-relative tolerance.
+ const bpm=g?.hat?.bpm??120,step=60/bpm/4,mashing=(g?.events?.length??0)>bpm*8/60*4;
+ const tolerance=(mashing?step:Math.max(step,60/82/4))*.2;
  const errors=[];let total=0;
  const measure=(events,hat=false)=>{
   total+=events.length;

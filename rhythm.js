@@ -47,6 +47,9 @@ function structure(input,duration=4,bpm=120){
  const phrasePrecision=errors.length?Math.exp(-average(errors)/(step*.16)):0;
  return {repetition,variation,rest,tensionRelease,dialogue,confidence,lanes,kickVariation,snareVariation,anchoredVariation,phrasePrecision,development:Math.max(variation,anchoredVariation,tensionRelease,dialogue)};
 }
+// Ordinary human timing is forgiven: scores above 0.5 are lifted (0.8→0.87) while staying strictly
+// increasing; sloppy or chaotic input (≤0.5) is unchanged. Shared with groove.js / performance-combat.js.
+const lenient=score=>{const s=clamp(score);return s<=.5?s:.5+.5*Math.pow((s-.5)/.5,.6);};
 function performanceQuality(input,bpm,duration){
  const beat=60/bpm,step=beat/4;
  const events=input.flatMap(n=>(n.inputTimes??[n.inputT??n.rawT??n.t]).map(t=>({t,type:n.type}))).filter(n=>Number.isFinite(n.t)&&n.t>=-beat&&n.t<duration).sort((a,b)=>a.t-b.t);
@@ -58,7 +61,9 @@ function performanceQuality(input,bpm,duration){
  }
  const intervals=onsets.slice(1).map((t,i)=>t-onsets[i]),average=mean(intervals);
  const deviation=Math.sqrt(mean(intervals.map(t=>(t-average)**2)));
- const regularity=intervals.length>=2?clamp(1-deviation/Math.min(Math.max(.01,average),beat*.12))*clamp((average-step*.3)/(step*.4)):0;
+ // Fast tempi are never stricter in milliseconds than BPM 82 (the first enemy).
+ const judge=Math.max(beat,60/82);
+ const regularity=intervals.length>=2?clamp(1-deviation/Math.min(Math.max(.01,average),judge*.12))*clamp((average-step*.3)/(step*.4)):0;
  let repetition=0,timingConsistency=0;
  for(const period of [8,16]){
   const groups=new Map();
@@ -74,7 +79,7 @@ function performanceQuality(input,bpm,duration){
  // A controlled acceleration is a phrase, even though its intervals are unequal.
  // Require enough evidence, a clear speed change and precise subdivision timing;
  // random spacing or merely adding notes cannot earn this alternative score.
- const precision=Math.exp(-mean(onsets.map(t=>Math.abs(t-Math.round(t/step)*step)))/(beat*.025));
+ const precision=Math.exp(-mean(onsets.map(t=>Math.abs(t-Math.round(t/step)*step)))/(judge*.025));
  const subdivision=onsets.length>=4&&average>=step*.75?.82*precision:0;
  const orderly=intervals.slice(1).filter((gap,i)=>gap<=intervals[i]+beat*.025).length/Math.max(1,intervals.length-1);
  const accelerating=onsets.length>=6&&orderly>=.85&&mean(intervals.slice(-3))<.7*mean(intervals.slice(0,3))?.85*precision:0;
@@ -82,8 +87,8 @@ function performanceQuality(input,bpm,duration){
  const score=clamp(Math.max(regularity,repetition,accelerating,evolving,subdivision)),confidence=clamp((onsets.length-2)/2);
  // Sparse heavy attacks stay neutral: too little evidence is not poor playing.
  // Strongly reward accurate playing while reducing deliberately sloppy input to a minimal effect.
- const skillBonus=.9*Math.pow(clamp((score-.55)/.45),1.6);
- const multiplier=clamp(1+confidence*(.12+.78*Math.pow(score,1.5)+skillBonus-1),.1,2.2);
+ const felt=lenient(score),skillBonus=.9*Math.pow(clamp((felt-.55)/.45),1.6);
+ const multiplier=clamp(1+confidence*(.12+.78*Math.pow(felt,1.5)+skillBonus-1),.1,2.2);
  return {count:events.length,regularity,repetition,timingConsistency,evolving,score,confidence,multiplier};
 }
 function analyze(input,duration=4,bpm=120){
@@ -125,7 +130,7 @@ function analyze(input,duration=4,bpm=120){
  const power=count?24+18*weight+12*charged+3*alternation+8*clamp(count/8):0;
  const pq=performanceQuality(notes,bpm,duration);
  const baseAccuracy=clamp(.75+.15*regularity+.08*repetition,.5,.98);
- const scoredAccuracy=clamp(.18+.80*Math.pow(pq.score,.85),.18,.98);
+ const scoredAccuracy=clamp(.18+.80*Math.pow(lenient(pq.score),.85),.18,.98);
  const accuracy=baseAccuracy*(1-pq.confidence)+scoredAccuracy*pq.confidence;
  return {duration,bpm,step,count,kick,snare,density,meanInterval:mean,regularity,alternation,repetition,performanceQuality:pq,structure:structure(notes,duration,bpm),firstDensity:first/(duration/2),secondDensity:second/(duration/2),densityRise:rise,longestGap,hasLongGap:longestGap>=beat*1.5,bursts,snareBurst,offbeat,syncopation,charged,concentration,scores,element,weight,hits,power,accuracy,effect:clamp(.3+.45*irregularity+.25*scores[element]/2.5),grid,masks,slots};
 }

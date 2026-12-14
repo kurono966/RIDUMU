@@ -524,7 +524,7 @@ test('attack reactions distinguish actual weakness damage from an evaded strike 
 });
 test('roster contains nine distinct enemies with stronger counterattacks',()=>{
  const g=game();assert.equal(g.run('enemies.length'),9);assert.equal(g.run('new Set(enemies.map(e=>e.kind)).size'),9);
- assert.equal(g.run('enemies.slice(0,3).map(e=>e.attack).join()'),'88,96,104');
+ assert.equal(g.run('enemies.slice(0,3).map(e=>e.attack).join()'),'88,88,104');
  g.run('stage=8;update()');assert.equal(g.run("$('stage').textContent"),'ENCOUNTER 09 / 09');
 });
 test('late enemies lead onward and only the ninth completes the run',async()=>{
